@@ -118,7 +118,7 @@ h2{font-family:"Fraunces",serif;font-weight:500;font-size:22px;margin:6px 4px 12
 
 /* tabbar */
 nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(255,253,249,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 6px calc(8px + env(safe-area-inset-bottom))}
-nav button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--muted);padding:4px 10px;border-radius:12px}
+nav button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--muted);padding:4px 6px;border-radius:12px}
 nav button i{font-size:22px}
 nav button.on{color:var(--brown);font-weight:600}
 
@@ -155,6 +155,7 @@ nav button.on{color:var(--brown);font-weight:600}
     <section id="s-calendar" class="hidden"></section>
     <section id="s-assets" class="hidden"></section>
     <section id="s-audio" class="hidden"></section>
+    <section id="s-waitlist" class="hidden"></section>
     <section id="s-activity" class="hidden"></section>
     <section id="connect" class="hidden">
       <h2>Connect the planner</h2>
@@ -168,6 +169,7 @@ nav button.on{color:var(--brown);font-weight:600}
     <button data-s="board" class="on"><i class="ti ti-layout-grid"></i>Board</button>
     <button data-s="calendar"><i class="ti ti-calendar-heart"></i>Calendar</button>
     <button data-s="assets"><i class="ti ti-photo"></i>Assets</button>
+    <button data-s="waitlist"><i class="ti ti-heart-handshake"></i>Waitlist</button>
     <button data-s="audio"><i class="ti ti-music"></i>Audio</button>
     <button data-s="activity"><i class="ti ti-history"></i>Activity</button>
   </nav>
@@ -342,6 +344,12 @@ function renderAudio() {
   $("s-audio").innerHTML = `<h2>Saved audio</h2><p style="color:var(--muted);margin:-6px 4px 12px;font-size:14px">Royalty free only. Added from chat.</p>` +
     (au.length ? au.map(a => `<div class="row"><div class="t">${esc(a.Title)}${a.Artist ? " · " + esc(a.Artist) : ""}</div><div class="m">${[a.Kind, a.Mood, a.Tempo, a["Best For"]].filter(Boolean).map(esc).join(" · ")}</div>${a.Link ? `<a class="copy" style="margin-top:6px" href="${esc(a.Link)}" target="_blank" rel="noopener"><i class="ti ti-external-link"></i>Open</a>` : ""}</div>`).join("") : `<div class="empty">No saved audio yet.</div>`);
 }
+function renderWaitlist() {
+  const w = (D.waitlist || []).slice().reverse();
+  const sent = w.filter(x => x.Result === "Sent").length;
+  $("s-waitlist").innerHTML = `<h2>${sent} waitlist DM${sent === 1 ? "" : "s"} sent</h2><p style="color:var(--muted);margin:-6px 4px 12px;font-size:14px">Anyone who comments "waitlist" gets the early access message once. Checked every hour.</p>` +
+    (w.length ? w.map(x => `<div class="row"><div class="t">@${esc(x.Username || "unknown")}</div><div class="m">${esc(x.Result)} · ${esc(String(x["Replied At"]).replace("T", " ").slice(0, 16))}${x["Post Link"] ? ` · <a href="${esc(x["Post Link"])}" target="_blank" rel="noopener" style="color:var(--brown)">post</a>` : ""}</div></div>`).join("") : `<div class="empty">No waitlist comments yet.</div>`);
+}
 function renderActivity() {
   const ac = D.activity || [];
   $("s-activity").innerHTML = `<h2>Recent changes</h2>` + (ac.length ? ac.map(a => `<div class="row"><div class="t">${esc(a.Title)}</div><div class="m">${esc(a.Detail)} · ${esc(String(a.Timestamp).replace("T", " ").slice(0, 16))}</div></div>`).join("") : `<div class="empty">No activity yet.</div>`);
@@ -386,12 +394,12 @@ function openAsset(id) {
 /* ---------- nav ---------- */
 function show(s) {
   screen = s;
-  ["board", "calendar", "assets", "audio", "activity"].forEach(x => $("s-" + x).classList.toggle("hidden", x !== s));
+  ["board", "calendar", "assets", "waitlist", "audio", "activity"].forEach(x => $("s-" + x).classList.toggle("hidden", x !== s));
   $("connect").classList.toggle("hidden", s !== "connect");
   [...$("nav").children].forEach(b => b.classList.toggle("on", b.dataset.s === s));
   window.scrollTo(0, 0);
 }
-function renderAll() { renderHeader(); renderBoard(); renderCalendar(); renderAssets(); renderAudio(); renderActivity(); }
+function renderAll() { renderHeader(); renderBoard(); renderCalendar(); renderAssets(); renderWaitlist(); renderAudio(); renderActivity(); }
 
 document.addEventListener("click", e => {
   const n = e.target.closest("#nav button"); if (n) { if (url()) show(n.dataset.s); return; }

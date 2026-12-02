@@ -7,7 +7,7 @@
  * save, Deploy > New deployment > Web app (Execute as: Me, Who has access: Anyone).
  */
 
-const TABS = { POSTS: 'Posts', ASSETS: 'Assets', AUDIO: 'Audio', SETTINGS: 'Settings', ACTIVITY: 'Activity Log', LOGIN: 'Login Log' };
+const TABS = { POSTS: 'Posts', ASSETS: 'Assets', AUDIO: 'Audio', SETTINGS: 'Settings', ACTIVITY: 'Activity Log', LOGIN: 'Login Log', WAITLIST: 'Waitlist' };
 
 function readTab_(name) {
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
@@ -60,6 +60,7 @@ function doGet(e) {
       posts: readTab_(TABS.POSTS),
       assets: readTab_(TABS.ASSETS),
       audio: readTab_(TABS.AUDIO),
+      waitlist: readTab_(TABS.WAITLIST),
       settings: readSettings_(),
       activity: recentActivity_(),
       fetched: new Date().toISOString()
