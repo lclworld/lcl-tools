@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F6F1EA">
+<title>Asēra Social Planner</title>
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+:root{
+  --cream:#F6F1EA; --paper:#FFFDF9; --sand:#EADFD2; --line:#E2D6C8;
+  --brown:#4A3426; --ink:#2E211A; --muted:#8A7769;
+  --elyvia:#E8B314; --oryel:#3FAAD6; --solaris:#E0609A; --olive:#5E6B2F;
+  --idea:#CBB9A6; --draft:#E8B314; --ready:#3FAAD6; --posted:#5E6B2F;
+  --r:18px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--cream);color:var(--ink);font-family:"DM Sans",system-ui,sans-serif;font-size:16px;line-height:1.45}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+img{display:block;max-width:100%}
+.hidden{display:none!important}
+.serif{font-family:"Fraunces",Georgia,serif}
+
+/* PIN */
+#pin{position:fixed;inset:0;background:var(--cream);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;z-index:50;padding:24px}
+#pin .mark{font-family:"Fraunces",serif;font-size:56px;color:var(--brown);letter-spacing:-1px}
+#pin p{color:var(--muted)}
+.dots{display:flex;gap:14px}
+.dots span{width:14px;height:14px;border-radius:50%;border:2px solid var(--brown)}
+.dots span.on{background:var(--brown)}
+.pad{display:grid;grid-template-columns:repeat(3,72px);gap:14px;margin-top:6px}
+.pad button{height:72px;border-radius:50%;background:var(--paper);font-size:24px;font-weight:500;box-shadow:0 1px 0 var(--line)}
+.pad button:active{background:var(--sand)}
+#pinErr{color:#B4463C;min-height:22px;font-size:14px}
+
+/* Header */
+header{position:sticky;top:0;z-index:10;background:var(--cream);padding:calc(env(safe-area-inset-top) + 14px) 20px 10px;border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;justify-content:space-between}
+.mark{font-family:"Fraunces",serif;font-weight:600;font-size:30px;color:var(--brown);letter-spacing:-.5px}
+.mark small{font-family:"DM Sans";font-weight:500;font-size:12px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-left:8px}
+.sync{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.count{margin-top:12px;border-radius:var(--r);padding:14px 16px;color:var(--paper);background:linear-gradient(120deg,var(--brown),#6B4C38);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.count .big{font-family:"Fraunces",serif;font-size:34px;line-height:1}
+.count .lbl{font-size:13px;opacity:.85}
+.stripe{display:flex;gap:6px}
+.stripe i{width:10px;height:34px;border-radius:6px}
+.gaps{margin-top:8px;font-size:13px;color:var(--brown);display:flex;gap:6px;align-items:center}
+.gaps.ok{color:var(--olive)}
+
+main{padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
+h2{font-family:"Fraunces",serif;font-weight:500;font-size:22px;margin:6px 4px 12px;color:var(--brown)}
+
+/* chips */
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:8px 14px;border-radius:999px;background:var(--paper);border:1px solid var(--line);font-size:14px;font-weight:500;display:flex;gap:6px;align-items:center}
+.chip.on{background:var(--brown);border-color:var(--brown);color:var(--paper)}
+.chip b{font-weight:600;opacity:.7}
+
+/* grid cards */
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(min-width:720px){.grid{grid-template-columns:repeat(4,1fr)}}
+.card{background:var(--paper);border-radius:var(--r);overflow:hidden;text-align:left;box-shadow:0 1px 0 var(--line);display:flex;flex-direction:column}
+.thumb{aspect-ratio:4/5;background:var(--sand) center/cover no-repeat;position:relative}
+.thumb .badge{position:absolute;left:8px;top:8px}
+.thumb .fmt{position:absolute;right:8px;top:8px;background:rgba(46,33,26,.7);color:#fff;border-radius:999px;font-size:11px;padding:3px 8px;display:flex;gap:4px;align-items:center}
+.thumb.none{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
+.card .body{padding:10px 12px 12px}
+.card .t{font-weight:600;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .m{font-size:12px;color:var(--muted);margin-top:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.badge{font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;color:#fff;letter-spacing:.02em}
+.b-Idea{background:var(--idea);color:var(--ink)} .b-Draft{background:var(--draft);color:var(--ink)} .b-Ready{background:var(--ready)} .b-Posted{background:var(--posted)}
+.b-cover{background:#B4463C} .b-any{background:var(--olive)}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.d-Elyvia{background:var(--elyvia)} .d-Oryel{background:var(--oryel)} .d-Solaris{background:var(--solaris)} .d-Full{background:linear-gradient(90deg,var(--elyvia) 33%,var(--oryel) 33% 66%,var(--solaris) 66%)} .d-None{background:var(--line)}
+.empty{padding:40px 20px;text-align:center;color:var(--muted)}
+
+/* calendar */
+.day{background:var(--paper);border-radius:var(--r);padding:12px;margin-bottom:10px;box-shadow:0 1px 0 var(--line)}
+.day.launch{outline:2px solid var(--brown)}
+.day .dh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.day .dn{font-family:"Fraunces",serif;font-size:18px;color:var(--brown)}
+.day .dc{font-size:12px;color:var(--muted)}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.slot{border-radius:14px;padding:8px;display:flex;gap:8px;align-items:center;text-align:left;background:var(--cream);min-height:64px}
+.slot.open{border:1.5px dashed var(--line);background:transparent;color:var(--muted);font-size:13px;justify-content:center}
+.slot .st{width:44px;height:55px;border-radius:8px;background:var(--sand) center/cover;flex:none}
+.slot .sl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.slot .stt{font-size:13px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.extra{margin-top:8px;font-size:12px;color:var(--muted)}
+
+/* audio + activity */
+.row{background:var(--paper);border-radius:14px;padding:12px 14px;margin-bottom:8px;box-shadow:0 1px 0 var(--line)}
+.row .t{font-weight:600}
+.row .m{font-size:13px;color:var(--muted)}
+
+/* sheet */
+#sheet{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;background:rgba(46,33,26,.45)}
+#sheet .in{background:var(--paper);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;padding:0 0 calc(24px + env(safe-area-inset-bottom))}
+.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:0}
+.gal img{flex:none;width:100%;aspect-ratio:4/5;object-fit:cover;scroll-snap-align:start;background:var(--sand)}
+.gal video{flex:none;width:100%;aspect-ratio:9/16;max-height:70vh;background:#000}
+.sb{padding:16px 20px}
+.sb h3{font-family:"Fraunces",serif;font-weight:500;font-size:24px;line-height:1.2;color:var(--brown);margin:8px 0 12px}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.kv div{background:var(--cream);border-radius:12px;padding:8px 10px}
+.kv span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.sec{margin-top:14px}
+.sec .h{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+.cap{white-space:pre-wrap;background:var(--cream);border-radius:14px;padding:12px 14px;font-size:15px}
+.copy{font-size:12px;font-weight:600;color:var(--brown);display:flex;gap:4px;align-items:center}
+.close{position:sticky;top:0;display:flex;justify-content:center;padding:10px;background:var(--paper);z-index:2}
+.close i{width:44px;height:5px;border-radius:3px;background:var(--line);display:block}
+
+/* tabbar */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(255,253,249,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 6px calc(8px + env(safe-area-inset-bottom))}
+nav button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--muted);padding:4px 10px;border-radius:12px}
+nav button i{font-size:22px}
+nav button.on{color:var(--brown);font-weight:600}
+
+/* connect */
+#connect{padding:40px 24px;text-align:center}
+#connect input{width:100%;margin:14px 0;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--paper);font:inherit}
+.btn{background:var(--brown);color:var(--paper);padding:12px 20px;border-radius:999px;font-weight:600}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+
+<div id="pin">
+  <div class="mark">asēra.</div>
+  <p id="pinSub">Enter your PIN</p>
+  <div class="dots" id="dots"><span></span><span></span><span></span><span></span></div>
+  <div id="pinErr"></div>
+  <div class="pad" id="pad"></div>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <div class="top">
+      <div class="mark">asēra.<small>Social</small></div>
+      <button class="sync" id="sync"><i class="ti ti-refresh"></i><span id="syncTxt">Loading</span></button>
+    </div>
+    <div class="count" id="count"></div>
+    <div class="gaps" id="gaps"></div>
+  </header>
+
+  <main>
+    <section id="s-board"></section>
+    <section id="s-calendar" class="hidden"></section>
+    <section id="s-assets" class="hidden"></section>
+    <section id="s-audio" class="hidden"></section>
+    <section id="s-activity" class="hidden"></section>
+    <section id="connect" class="hidden">
+      <h2>Connect the planner</h2>
+      <p style="color:var(--muted)">Paste the Apps Script web app link ending in /exec.</p>
+      <input id="urlIn" placeholder="https://script.google.com/macros/s/.../exec">
+      <button class="btn" id="urlSave">Connect</button>
+    </section>
+  </main>
+
+  <nav id="nav">
+    <button data-s="board" class="on"><i class="ti ti-layout-grid"></i>Board</button>
+    <button data-s="calendar"><i class="ti ti-calendar-heart"></i>Calendar</button>
+    <button data-s="assets"><i class="ti ti-photo"></i>Assets</button>
+    <button data-s="audio"><i class="ti ti-music"></i>Audio</button>
+    <button data-s="activity"><i class="ti ti-history"></i>Activity</button>
+  </nav>
+</div>
+
+<div id="sheet" class="hidden"><div class="in" id="sheetIn"></div></div>
+<div id="toast"></div>
+
+<script>
+// Set once the Apps Script web app is deployed. Devices can also paste it on the Connect screen.
+const SCRIPT_URL = "";
+const LOGIN_PIN = "2505";
+const MANAGER_PIN = "2635";
+const LAUNCH_FALLBACK = "2026-12-12";
+const LS = { url: "asera_social_url", data: "asera_social_data", unlocked: "asera_social_unlocked" };
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let D = { posts: [], assets: [], audio: [], settings: { lists: {}, keys: {} }, activity: [] };
+let screen = "board", boardFilter = "All", assetFilter = "All";
+
+function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function url() { return SCRIPT_URL || load(LS.url) || ""; }
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); setTimeout(() => el.classList.remove("on"), 1800); }
+
+/* ---------- PIN ---------- */
+let pin = "";
+function buildPad() {
+  const keys = ["1","2","3","4","5","6","7","8","9","","0","del"];
+  $("pad").innerHTML = keys.map(k => k === "" ? "<span></span>" : `<button data-k="${k}">${k === "del" ? '<i class="ti ti-backspace"></i>' : k}</button>`).join("");
+  $("pad").onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    const k = b.dataset.k;
+    if (k === "del") pin = pin.slice(0, -1); else if (pin.length < 4) pin += k;
+    $("pinErr").textContent = "";
+    [...$("dots").children].forEach((d, i) => d.classList.toggle("on", i < pin.length));
+    if (pin.length === 4) setTimeout(checkPin, 120);
+  };
+}
+function checkPin() {
+  if (pin === LOGIN_PIN || pin === MANAGER_PIN) {
+    const role = pin === MANAGER_PIN ? "manager" : "team";
+    store(LS.unlocked, role); unlock(role, true);
+  } else { $("pinErr").textContent = "That PIN isn't right. Try again."; }
+  pin = ""; [...$("dots").children].forEach(d => d.classList.remove("on"));
+}
+function unlock(role, fresh) {
+  $("pin").classList.add("hidden"); $("app").classList.remove("hidden");
+  if (fresh && url()) fetch(url() + "?action=login&role=" + role + "&device=" + encodeURIComponent(navigator.userAgent.slice(0, 120))).catch(() => {});
+  start();
+}
+
+/* ---------- data ---------- */
+async function refresh() {
+  if (!url()) { show("connect"); $("syncTxt").textContent = "Not connected"; return; }
+  $("syncTxt").textContent = "Syncing";
+  try {
+    const r = await fetch(url() + "?action=getAll&t=" + Date.now());
+    const j = await r.json();
+    if (j.status !== "ok") throw new Error(j.message || "error");
+    D = j; store(LS.data, JSON.stringify(j));
+    $("syncTxt").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  } catch (e) {
+    $("syncTxt").textContent = navigator.onLine ? "Couldn't sync" : "Offline";
+  }
+  renderAll();
+}
+function start() {
+  const cached = load(LS.data); if (cached) { try { D = JSON.parse(cached); } catch (e) {} }
+  renderAll(); refresh();
+}
+
+/* ---------- helpers ---------- */
+const live = () => (D.posts || []).filter(p => String(p.Archived).toUpperCase() !== "TRUE");
+const assetMap = () => Object.fromEntries((D.assets || []).map(a => [a["Asset ID"], a]));
+const key = k => (D.settings && D.settings.keys && D.settings.keys[k]) || "";
+const launch = () => key("Launch date") || LAUNCH_FALLBACK;
+const postSlot = () => key("Post slot") || "12:00";
+const videoSlot = () => key("Video slot") || "19:00";
+const isVideo = p => /reel|video/i.test(p.Format || "");
+function ymd(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function today() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
+function parse(s) { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); }
+function nice(s) { if (!s) return "No date"; return parse(s).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" }); }
+function dotClass(prod) { const p = String(prod || "None"); if (/full/i.test(p)) return "d-Full"; if (/,/.test(p)) return "d-Full"; return "d-" + p.split(" ")[0]; }
+function thumbOf(p) {
+  if (p["Image URL"]) return p["Image URL"].split(",")[0].trim();
+  const am = assetMap(); const first = String(p["Asset IDs"] || "").split(",")[0].trim();
+  return am[first] ? am[first]["Thumb URL"] : "";
+}
+function fmtIcon(f) { return /reel|video/i.test(f) ? "ti-player-play" : /carousel/i.test(f) ? "ti-stack-2" : /story/i.test(f) ? "ti-circle-dashed" : "ti-photo"; }
+
+/* ---------- header ---------- */
+function renderHeader() {
+  const days = Math.round((parse(launch()) - today()) / 864e5);
+  const big = days > 0 ? days : days === 0 ? "Today" : "Live";
+  const lbl = days > 1 ? "days to launch · " + nice(launch()) : days === 1 ? "day to launch · " + nice(launch()) : days === 0 ? "Launch day" : "Asēra is live";
+  $("count").innerHTML = `<div><div class="big">${big}</div><div class="lbl">${lbl}</div></div><div class="stripe"><i style="background:var(--elyvia)"></i><i style="background:var(--oryel)"></i><i style="background:var(--solaris)"></i></div>`;
+  // empty slots until launch
+  let open = 0; const ps = live();
+  for (let d = today(); d <= parse(launch()); d.setDate(d.getDate() + 1)) {
+    const s = ymd(d); const dayPosts = ps.filter(p => p["Planned Date"] === s);
+    if (!dayPosts.some(p => !isVideo(p))) open++;
+    if (!dayPosts.some(isVideo)) open++;
+  }
+  const g = $("gaps");
+  g.className = "gaps" + (open ? "" : " ok");
+  g.innerHTML = open ? `<i class="ti ti-alert-circle"></i>${open} open slot${open > 1 ? "s" : ""} before launch` : `<i class="ti ti-circle-check"></i>Every slot to launch is filled`;
+}
+
+/* ---------- board ---------- */
+function renderBoard() {
+  const ps = live(); const st = ["All", "Idea", "Draft", "Ready", "Posted"];
+  const n = s => s === "All" ? ps.length : ps.filter(p => p.Status === s).length;
+  let list = boardFilter === "All" ? ps : ps.filter(p => p.Status === boardFilter);
+  list = list.slice().sort((a, b) => (a["Planned Date"] || "9999").localeCompare(b["Planned Date"] || "9999") || (a["Planned Time"] || "").localeCompare(b["Planned Time"] || ""));
+  $("s-board").innerHTML = `<div class="chips">${st.map(s => `<button class="chip ${s === boardFilter ? "on" : ""}" data-f="${s}">${s} <b>${n(s)}</b></button>`).join("")}</div>` +
+    (list.length ? `<div class="grid">${list.map(card).join("")}</div>` : `<div class="empty">Nothing here yet. Posts arrive from chat.</div>`);
+}
+function card(p) {
+  const t = thumbOf(p);
+  return `<button class="card" data-p="${esc(p.ID)}">
+    <div class="thumb ${t ? "" : "none"}" ${t ? `style="background-image:url('${esc(t)}')"` : ""}>${t ? "" : "No visual yet"}
+      <span class="badge b-${esc(p.Status)}">${esc(p.Status)}</span>
+      <span class="fmt"><i class="ti ${fmtIcon(p.Format)}"></i>${esc(p.Format || "Post")}</span></div>
+    <div class="body"><div class="t">${esc(p.Title)}</div>
+      <div class="m"><span class="dot ${dotClass(p.Product)}"></span>${esc(p.Product || "")}${p["Planned Date"] ? " · " + nice(p["Planned Date"]) + (p["Planned Time"] ? " " + esc(p["Planned Time"]) : "") : ""}</div></div>
+  </button>`;
+}
+
+/* ---------- calendar ---------- */
+function renderCalendar() {
+  const ps = live(); const end = new Date(Math.max(parse(launch()), today())); end.setDate(end.getDate() + 7);
+  const dated = ps.map(p => p["Planned Date"]).filter(Boolean).sort();
+  if (dated.length && parse(dated[dated.length - 1]) > end) end.setTime(parse(dated[dated.length - 1]).getTime());
+  let html = "";
+  for (let d = today(); d <= end; d.setDate(d.getDate() + 1)) {
+    const s = ymd(d); const dp = ps.filter(p => p["Planned Date"] === s);
+    const post = dp.filter(p => !isVideo(p)), vid = dp.filter(isVideo);
+    const left = Math.round((parse(launch()) - d) / 864e5);
+    html += `<div class="day ${left === 0 ? "launch" : ""}"><div class="dh"><div class="dn">${nice(s)}</div><div class="dc">${left > 0 ? left + " to go" : left === 0 ? "Launch day" : ""}</div></div>
+      <div class="slots">${slot(post[0], "Post", postSlot())}${slot(vid[0], "Video", videoSlot())}</div>
+      ${dp.length > 2 || post.length > 1 || vid.length > 1 ? `<div class="extra">+ ${dp.length - (post[0] ? 1 : 0) - (vid[0] ? 1 : 0)} more: ${dp.filter(p => p !== post[0] && p !== vid[0]).map(p => esc(p.Title)).join(", ")}</div>` : ""}</div>`;
+  }
+  const undated = ps.filter(p => !p["Planned Date"] && p.Status !== "Posted");
+  $("s-calendar").innerHTML = `<h2>Two a day: post at ${postSlot()}, video at ${videoSlot()}</h2>` + html +
+    (undated.length ? `<h2>Not dated yet</h2><div class="grid">${undated.map(card).join("")}</div>` : "");
+}
+function slot(p, kind, time) {
+  if (!p) return `<div class="slot open"><i class="ti ti-plus"></i>&nbsp;${kind} ${time}</div>`;
+  const t = thumbOf(p);
+  return `<button class="slot" data-p="${esc(p.ID)}"><div class="st" style="${t ? `background-image:url('${esc(t)}')` : ""}"></div><div><div class="sl">${kind} ${esc(p["Planned Time"] || time)}</div><div class="stt">${esc(p.Title)}</div><span class="badge b-${esc(p.Status)}">${esc(p.Status)}</span></div></button>`;
+}
+
+/* ---------- assets ---------- */
+function renderAssets() {
+  const as = (D.assets || []).filter(a => String(a.Archived).toUpperCase() !== "TRUE");
+  const f = ["All", "Any use", "Reel cover only", "Unused", "Video"];
+  const pass = a => assetFilter === "All" || (assetFilter === "Unused" ? a.Status === "Unused" : assetFilter === "Video" ? a.Type === "Video" : a.Usage === assetFilter);
+  const n = x => as.filter(a => { const o = assetFilter; assetFilter = x; const r = pass(a); assetFilter = o; return r; }).length;
+  const list = as.filter(pass);
+  $("s-assets").innerHTML = `<div class="chips">${f.map(x => `<button class="chip ${x === assetFilter ? "on" : ""}" data-a="${x}">${x} <b>${n(x)}</b></button>`).join("")}</div>` +
+    (list.length ? `<div class="grid">${list.map(a => `<button class="card" data-asset="${esc(a["Asset ID"])}">
+      <div class="thumb" style="background-image:url('${esc(a["Thumb URL"])}')"><span class="badge ${a.Usage === "Any use" ? "b-any" : "b-cover"}">${a.Usage === "Any use" ? "Any use" : "Reel cover"}</span>${a.Type === "Video" ? '<span class="fmt"><i class="ti ti-player-play"></i>Video</span>' : ""}</div>
+      <div class="body"><div class="t">${esc(a["Asset ID"])} · ${esc(a.Mood)}</div><div class="m"><span class="dot ${dotClass(a.Product)}"></span>${esc(a.Product)} · ${esc(a.Status)}</div></div></button>`).join("")}</div>` : `<div class="empty">No assets match.</div>`);
+}
+
+/* ---------- audio + activity ---------- */
+function renderAudio() {
+  const au = (D.audio || []).filter(a => String(a.Archived).toUpperCase() !== "TRUE");
+  $("s-audio").innerHTML = `<h2>Saved audio</h2><p style="color:var(--muted);margin:-6px 4px 12px;font-size:14px">Royalty free only. Added from chat.</p>` +
+    (au.length ? au.map(a => `<div class="row"><div class="t">${esc(a.Title)}${a.Artist ? " · " + esc(a.Artist) : ""}</div><div class="m">${[a.Kind, a.Mood, a.Tempo, a["Best For"]].filter(Boolean).map(esc).join(" · ")}</div>${a.Link ? `<a class="copy" style="margin-top:6px" href="${esc(a.Link)}" target="_blank" rel="noopener"><i class="ti ti-external-link"></i>Open</a>` : ""}</div>`).join("") : `<div class="empty">No saved audio yet.</div>`);
+}
+function renderActivity() {
+  const ac = D.activity || [];
+  $("s-activity").innerHTML = `<h2>Recent changes</h2>` + (ac.length ? ac.map(a => `<div class="row"><div class="t">${esc(a.Title)}</div><div class="m">${esc(a.Detail)} · ${esc(String(a.Timestamp).replace("T", " ").slice(0, 16))}</div></div>`).join("") : `<div class="empty">No activity yet.</div>`);
+}
+
+/* ---------- detail sheet ---------- */
+function openPost(id) {
+  const p = live().find(x => x.ID === id); if (!p) return;
+  const am = assetMap();
+  const ids = String(p["Asset IDs"] || "").split(",").map(s => s.trim()).filter(Boolean);
+  let media = ids.map(i => am[i]).filter(Boolean).map(a => a.Type === "Video"
+    ? `<video controls playsinline preload="none" poster="${esc(a["Thumb URL"])}" src="https://drive.google.com/uc?export=download&id=${esc(a["Drive ID"])}"></video>`
+    : `<img src="${esc(a["Thumb URL"])}" alt="">`).join("");
+  if (!media && p["Image URL"]) media = p["Image URL"].split(",").map(u => `<img src="${esc(u.trim())}" alt="">`).join("");
+  $("sheetIn").innerHTML = `<div class="close"><i></i></div>${media ? `<div class="gal">${media}</div>` : ""}
+    <div class="sb"><span class="badge b-${esc(p.Status)}">${esc(p.Status)}</span><h3>${esc(p.Title)}</h3>
+    <div class="kv"><div><span>When</span>${p["Planned Date"] ? nice(p["Planned Date"]) + " " + esc(p["Planned Time"] || "") : "Not dated"}</div><div><span>Format</span>${esc(p.Format || "Post")}${ids.length > 1 ? " · " + ids.length + " slides" : ""}</div>
+    <div><span>Product</span><span class="dot ${dotClass(p.Product)}" style="display:inline-block;margin-right:6px"></span>${esc(p.Product || "")}</div><div><span>Pillar</span>${esc(p.Pillar || "")}</div>
+    <div style="grid-column:1/-1"><span>Goal</span>${esc(p.Goal || "")}</div></div>
+    ${p.Objective ? `<div class="sec"><div class="h">What this does for Asēra</div><div>${esc(p.Objective)}</div></div>` : ""}
+    <div class="sec"><div class="h">Caption ${p.Caption ? `<button class="copy" id="cp"><i class="ti ti-copy"></i>Copy</button>` : ""}</div><div class="cap">${p.Caption ? esc(p.Caption) : '<span style="color:var(--muted)">No caption yet. Say "draft this" in chat.</span>'}</div></div>
+    ${p.Notes ? `<div class="sec"><div class="h">Notes</div><div style="font-size:14px;color:var(--muted)">${esc(p.Notes)}</div></div>` : ""}
+    ${ids.length ? `<div class="sec"><div class="h">Assets</div><div style="font-size:14px">${ids.map(esc).join(", ")}</div></div>` : ""}</div>`;
+  $("sheet").classList.remove("hidden");
+  const cp = $("cp"); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(p.Caption); toast("Caption copied"); } catch (e) { toast("Couldn't copy on this device"); } };
+}
+function openAsset(id) {
+  const a = assetMap()[id]; if (!a) return;
+  const used = String(a["Used In"] || "").split(",").map(s => s.trim()).filter(Boolean).map(pid => (live().find(p => p.ID === pid) || {}).Title || pid);
+  const media = a.Type === "Video" ? `<video controls playsinline preload="none" poster="${esc(a["Thumb URL"])}" src="https://drive.google.com/uc?export=download&id=${esc(a["Drive ID"])}"></video>` : `<img src="${esc(a["Thumb URL"])}" alt="">`;
+  $("sheetIn").innerHTML = `<div class="close"><i></i></div><div class="gal">${media}</div><div class="sb">
+    <span class="badge ${a.Usage === "Any use" ? "b-any" : "b-cover"}">${esc(a.Usage)}</span><h3>${esc(a["Asset ID"])} · ${esc(a.Mood)}</h3>
+    <div>${esc(a.Description)}</div>
+    <div class="kv" style="margin-top:14px"><div><span>Product</span>${esc(a.Product)}</div><div><span>Status</span>${esc(a.Status)}</div><div><span>Type</span>${esc(a.Type)}</div><div><span>Source</span>${esc(a["Source Name"])}</div></div>
+    ${a.Flag ? `<div class="sec"><div class="h">Flag</div><div>${esc(a.Flag)}</div></div>` : ""}
+    ${a["Edits Made"] ? `<div class="sec"><div class="h">Edits made</div><div>${esc(a["Edits Made"])}</div></div>` : ""}
+    ${used.length ? `<div class="sec"><div class="h">Used in</div><div>${used.map(esc).join(", ")}</div></div>` : ""}
+    <div class="sec"><a class="copy" href="https://drive.google.com/file/d/${esc(a["Drive ID"])}/view" target="_blank" rel="noopener"><i class="ti ti-external-link"></i>Open full size in Drive</a></div></div>`;
+  $("sheet").classList.remove("hidden");
+}
+
+/* ---------- nav ---------- */
+function show(s) {
+  screen = s;
+  ["board", "calendar", "assets", "audio", "activity"].forEach(x => $("s-" + x).classList.toggle("hidden", x !== s));
+  $("connect").classList.toggle("hidden", s !== "connect");
+  [...$("nav").children].forEach(b => b.classList.toggle("on", b.dataset.s === s));
+  window.scrollTo(0, 0);
+}
+function renderAll() { renderHeader(); renderBoard(); renderCalendar(); renderAssets(); renderAudio(); renderActivity(); }
+
+document.addEventListener("click", e => {
+  const n = e.target.closest("#nav button"); if (n) { if (url()) show(n.dataset.s); return; }
+  const f = e.target.closest("[data-f]"); if (f) { boardFilter = f.dataset.f; renderBoard(); return; }
+  const af = e.target.closest("[data-a]"); if (af) { assetFilter = af.dataset.a; renderAssets(); return; }
+  const p = e.target.closest("[data-p]"); if (p) { openPost(p.dataset.p); return; }
+  const a = e.target.closest("[data-asset]"); if (a) { openAsset(a.dataset.asset); return; }
+  if (e.target.id === "sheet" || e.target.closest(".close")) $("sheet").classList.add("hidden");
+});
+$("sync").onclick = refresh;
+$("urlSave").onclick = () => { const v = $("urlIn").value.trim(); if (!/^https:\/\/script\.google\.com\/.+\/exec/.test(v)) { toast("That link should end in /exec"); return; } store(LS.url, v); show("board"); refresh(); };
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("app").classList.contains("hidden")) refresh(); });
+
+buildPad();
+const saved = load(LS.unlocked);
+if (saved) unlock(saved, false);
+
+if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("service-worker.js", { updateViaCache: "none" }).catch(() => {}));
+</script>
+</body>
+</html>
