@@ -882,6 +882,9 @@
           <option value="spendProduct">Product report (by product type)</option>
           <option value="spendMonthly">Monthly spend report</option>
         </optgroup>
+        <optgroup label="Count Day">
+          <option value="countRecounts">Recounts and items not counted</option>
+        </optgroup>
         <optgroup label="Right now">
           <option value="inventory">Full Inventory Snapshot</option>
           <option value="lowstock">Low Stock Report</option>
@@ -3678,7 +3681,7 @@ function fmtCell(v, isMoney) {
 }
 function reportTablesHtml(report) {
   return report.tables.map(t => {
-    if (!t.rows.length) return "<h2>" + escapeHtml(t.title) + "</h2><p>Nothing in this period.</p>";
+    if (!t.rows.length) return "<h2>" + escapeHtml(t.title) + "</h2><p>" + escapeHtml(t.empty || "Nothing in this period.") + "</p>";
     return "<h2>" + escapeHtml(t.title) + "</h2><div style='overflow-x:auto;'><table><tr>" + t.headers.map(h => "<th>" + h + "</th>").join("") + "</tr>" +
       t.rows.map(r => "<tr" + (r.indexOf("TOTAL") >= 0 ? " style='font-weight:700;'" : "") + ">" + r.map((v, i) => "<td>" + fmtCell(v, t.money.indexOf(i) >= 0) + "</td>").join("") + "</tr>").join("") + "</table></div>";
   }).join("");
@@ -3753,8 +3756,57 @@ async function generateSpendReport(kind) {
   document.getElementById("printThisReport").addEventListener("click", () => openPrintWindow(rep.title, "<h1>" + escapeHtml(rep.title) + "</h1><div class='meta'>LCL · " + escapeHtml(rep.sub) + "</div>" + rep.html));
 }
 
+// Count Day: what the manager asked to be recounted, and what nobody has
+// counted yet, for the Count Day that's open (so it can be run before closing).
+async function generateCountDayReport() {
+  const preview = document.getElementById("reportPreview");
+  preview.innerHTML = '<div class="empty-state">Reading the Count Day…</div>';
+  await syncCount();
+  const v = countView();
+  if (!v.session) {
+    preview.innerHTML = '<div class="empty-state">No Count Day is open. Run this report before closing Count Day; once it is closed, its items are no longer kept in the app.</div>';
+    return;
+  }
+  const rows = countRows(v);
+  const qty = (r, n) => round2(n);
+  const unit = r => r.type === "Packaging" ? "count" : "g";
+  const asked = rows.filter(r => r.decision && r.decision.decision === "recount");
+  const left = rows.filter(r => r.status === "uncounted" && !(r.decision && r.decision.decision === "recount"));
+  const when = iso => iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+  const byType = list => ["Ingredient", "Packaging"].map(t => list.filter(r => (r.type === "Packaging" ? "Packaging" : "Ingredient") === t)).filter(l => l.length);
+  const tables = [{
+    title: "Recount requested (" + asked.length + ")", empty: "No recounts requested.",
+    headers: ["Code", "Item", "Unit", "On record (frozen)", "Counted", "Difference", "Status", "Asked by", "Asked at", "Note"],
+    rows: asked.map(r => [r.code, r.name, unit(r), qty(r, r.recorded), r.status === "uncounted" ? "" : qty(r, r.counted), r.status === "uncounted" ? "" : countDiffText(r),
+      countNeedsRecount(r) ? "Waiting for recount" : "Recounted since, needs a decision", r.decision.by || "", when(r.decision.at), r.note || ""]),
+    money: []
+  }];
+  if (!left.length) tables.push({ title: "Not counted (0)", empty: "Everything has been counted.", headers: [], rows: [], money: [] });
+  byType(left).forEach(list => tables.push({
+    title: "Not counted — " + (list[0].type === "Packaging" ? "Packaging" : "Ingredients") + " (" + list.length + ")",
+    headers: ["Code", "Item", "Unit", "On record (frozen)"],
+    rows: list.sort((a, b) => a.name.localeCompare(b.name)).map(r => [r.code, r.name, unit(r), qty(r, r.recorded)]),
+    money: []
+  }));
+  const counted = rows.filter(r => r.status !== "uncounted").length;
+  const started = v.session.startedAt ? new Date(v.session.startedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+  const label = "Count Day " + started + " · " + counted + " of " + rows.length + " counted · " + asked.length + " recount" + (asked.length === 1 ? "" : "s") + " · " + left.length + " not counted";
+  const report = { tables: tables };
+  const title = "Count Day — Recounts and Not Counted";
+  const html = reportTablesHtml(report);
+  preview.innerHTML = '<div class="card report-card"><h3 style="font-family:\'Playfair Display\',serif; margin-top:0;">' + title + '</h3><div class="hint">' + escapeHtml(label) +
+    (v.session.status === "submitted" ? " · submitted" : " · still counting") + '</div>' + html +
+    '<button class="btn primary" id="printThisReport">Export as PDF</button><button class="btn dark" id="excelThisReport">Download Excel</button><div class="hint" id="reportMsg"></div></div>';
+  document.getElementById("printThisReport").addEventListener("click", () => openPrintWindow(title, "<h1>" + title + "</h1><div class='meta'>LCL Inventory · " + escapeHtml(label) + " · printed " + new Date().toLocaleString("en-GB") + "</div>" + html));
+  document.getElementById("excelThisReport").addEventListener("click", () => {
+    downloadReportExcel("Count Day Recounts", { label: started || todayIso() }, { tables: tables.filter(t => t.headers.length) })
+      .catch(err => { document.getElementById("reportMsg").textContent = err.message; });
+  });
+}
+
 document.getElementById("generateReport").addEventListener("click", () => {
   const type = document.getElementById("reportType").value;
+  if (type === "countRecounts") { generateCountDayReport(); return; }
   if (SPEND_REPORTS[type]) { generateSpendReport(SPEND_REPORTS[type]); return; }
   if (MONTHLY_REPORTS.indexOf(type) >= 0) { generateMonthlyReport(type); return; }
   const cache = loadCache();
@@ -5505,6 +5557,7 @@ function renderCountAudit(v) {
       (flags.length ? flags.map(r => countItemCard(r, "audit")).join("") : '<div class="card"><div class="empty-state">No discrepancies.</div></div>') +
       (left.length ? '<details class="disc-list card"><summary>Not counted (' + left.length + ') — these stay as recorded</summary>' + left.map(r => countItemCard(r, "audit")).join("") + '</details>' : "") +
       (approvedN ? '<details class="disc-list card"><summary>Approved (' + approvedN + ')</summary>' + rows.filter(r => r.decision && r.decision.decision === "approved").map(r => '<div class="ing-row"><div><div class="ing-name">' + escapeHtml(r.name) + '</div><div class="ing-meta">' + countFmt(r, r.recorded) + ' → ' + countFmt(r, r.decision.counted) + ' · ' + escapeHtml(r.decision.by || "") + '</div></div><span class="pill tally">Approved</span></div>').join("") + '</details>' : "") +
+      '<button class="btn ghost" id="countReportBtn">Report: recounts and items not counted</button>' +
       '<button class="btn dark" id="countCloseBtn">Close Count Day</button>' +
       '<div class="hint">Closing ends this count on every device. Anything not approved stays as recorded.</div>';
   }
@@ -5674,6 +5727,15 @@ document.getElementById("countAuditBody").addEventListener("click", (e) => {
   if (t.id === "countStartBtn") { countStart(); return; }
   if (t.id === "countTestBtn") { countTestConnection(); return; }
   if (t.id === "countOpenCounting") { goToScreen("countDay", "Count Day"); return; }
+  if (t.id === "countReportBtn") {
+    // The report lives with the other reports; this just opens it there.
+    goToScreen("reports", "Reports");
+    const sel = document.getElementById("reportType");
+    sel.value = "countRecounts";
+    sel.dispatchEvent(new Event("change"));
+    generateCountDayReport();
+    return;
+  }
   if (t.id === "countCloseBtn") {
     const v = countView();
     if (!v.session) return;
