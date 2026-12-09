@@ -154,6 +154,17 @@ body.locked .topbar { display: none; }
 
 .banner { background: var(--muted); color: var(--brown); border-radius: 12px; padding: 9px 12px; font-size: 0.8rem; margin-top: 12px; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 0.85rem; font-weight: 600; z-index: 30; display: none; max-width: 90vw; }
+/* Products under a client (each with its own stage) */
+.prow { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-top: 8px; cursor: pointer; }
+.prow:hover { border-color: var(--orange); }
+.prow.dropped { background: transparent; border-style: dashed; }
+.tag.park { background: var(--muted); color: var(--brown); }
+.tag.drop { background: transparent; border: 1px dashed var(--border); color: var(--brown); }
+.chk { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 0.9rem; cursor: pointer; }
+.chk:first-child { border-top: 0; }
+.chk input { width: 18px; height: 18px; accent-color: var(--orange); }
+.sum { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.small-link { background: none; border: 0; color: var(--brown); font-weight: 700; font-size: 0.75rem; cursor: pointer; padding: 4px 0; text-decoration: underline; }
 .hidden { display: none !important; }
 </style>
 </head>
@@ -205,12 +216,11 @@ body.locked .topbar { display: none; }
 
   <h2>All clients</h2>
   <div class="tools">
-    <input class="search" id="search" type="search" placeholder="Search brand, contact or product" aria-label="Search clients">
+    <input class="search" id="search" type="search" placeholder="Search brand, contact, product or batch" aria-label="Search clients">
     <select class="sort" id="sort" aria-label="Sort clients">
       <option value="updated">Recently updated</option>
-      <option value="waiting">Longest in stage</option>
-      <option value="stage">By stage</option>
-      <option value="az">A to Z</option>
+      <option value="waiting">Longest waiting</option>
+            <option value="az">A to Z</option>
     </select>
   </div>
   <div class="pills" id="pills"></div>
@@ -229,8 +239,8 @@ body.locked .topbar { display: none; }
 
 <script>
 // ===================================================================
-// CONFIG. Paste the Web App URL from the Apps Script deployment here
-// (see apps-script/SETUP.md). PINs are checked by the backend, not here.
+// CONFIG. The Web App URL of the Apps Script deployment (see SETUP.md).
+// PINs are checked by the backend, not here.
 // ===================================================================
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzQgVr_cZLfiDlDP9r_dkhZOzIadHqOhonlJK4QUljN1IQ71zGs4pUuk8syUfoPlOJE2Q/exec";
 
@@ -245,26 +255,31 @@ const GROUPS = [
   { name: "Quotes", stages: ["Quote ready", "Quote sent"] },
   { name: "Calls", stages: ["Call required", "Call scheduled"] },
   { name: "Samples", stages: ["Samples ordered", "Feedback round 1", "Feedback round 2"] },
-  { name: "Orders", stages: ["First order", "Restock"] }
+  { name: "Orders in progress", stages: ["First order", "Restock"] },
+  { name: "Parked", parked: true }
 ];
 const SERVICES = ["Private Label", "Custom Formulation", "Contract Manufacturing", "Formula Optimization", "Other"];
 const CHANNELS = ["Email", "WhatsApp", "Instagram", "Phone", "Referral", "Other"];
-const CACHE_KEY = "lcl_pipeline_cache_v1";
+const CACHE_KEY = "lcl_pipeline_cache_v2";
 const PIN_KEY = "lcl_pipeline_pin_v1";
+const PARK_NUDGE_DAYS = 14;   // an order still "in progress" this long gets a "park it?" nudge
+const CHECKIN_MONTHS = 3;     // a parked product with no order this long gets a check-in flag
 
-const S = { pin: "", role: "", clients: [], openNotes: {}, today: "", group: null, stage: "All", q: "", sort: "updated", current: null };
+const S = { pin: "", role: "", clients: [], products: [], openNotes: {}, group: null, stage: "All", q: "", sort: "updated", current: null };
 
 // ---------- helpers ----------
 const $ = id => document.getElementById(id);
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 function todayStr() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 function days(from, to) { if (!/^\d{4}-\d{2}-\d{2}/.test(from || "")) return 0; return Math.max(0, Math.round((Date.parse((to || todayStr()) + "T00:00:00Z") - Date.parse(String(from).slice(0, 10) + "T00:00:00Z")) / 86400000)); }
-function months(from) { const a = new Date(String(from).slice(0, 10) + "T00:00:00Z"), b = new Date(todayStr() + "T00:00:00Z"); let m = (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + (b.getUTCMonth() - a.getUTCMonth()); if (b.getUTCDate() < a.getUTCDate()) m--; return Math.max(0, m); }
+function months(from) { if (!/^\d{4}-\d{2}-\d{2}/.test(from || "")) return 0; const a = new Date(String(from).slice(0, 10) + "T00:00:00Z"), b = new Date(todayStr() + "T00:00:00Z"); let m = (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + (b.getUTCMonth() - a.getUTCMonth()); if (b.getUTCDate() < a.getUTCDate()) m--; return Math.max(0, m); }
 function fmt(d) { if (!d) return ""; const x = new Date(String(d).slice(0, 10) + "T00:00:00Z"); if (isNaN(x)) return d; return x.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); }
 function fmtTime(iso) { if (!iso || String(iso).length < 16) return ""; return String(iso).slice(11, 16); }
 function dayWord(n) { return n === 0 ? "today" : n === 1 ? "1 day" : n + " days"; }
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = "none", 2600); }
 function isManager() { return S.role === "Manager"; }
+const clientOf = id => S.clients.find(c => c.id === id);
+const productsOf = id => S.products.filter(p => p.clientId === id);
 
 async function api(action, data) {
   if (!SCRIPT_URL) throw new Error("Backend not connected yet. Add the Web App URL in the code (see SETUP.md).");
@@ -276,38 +291,76 @@ async function api(action, data) {
 }
 
 // ---------- flags ----------
-// What needs attention for a client. "who" says whose job it is: the Secretary
-// chases clients, the Manager reviews briefs, prepares quotes and answers feedback.
-function flagsFor(c) {
+// What needs attention for one product. "who" says whose job it is: the Secretary
+// chases clients; the Manager reviews briefs, prepares quotes and answers feedback.
+function productFlags(p, c) {
   const out = [];
-  const t = todayStr();
-  const d = days(c.stageDate, t);
-  if (c.status === "Lost") return out;
-  if (c.status === "Paused" || !ORDER_STAGES.includes(c.stage)) {
-    const m = months(c.stageDate);
-    if (m >= 3) {
-      const tier = m >= 12 ? "New project fees" : m >= 9 ? "Reactivation 50%" : m >= 6 ? "Reactivation 40%" : "Reactivation 30%";
-      out.push({ who: "Secretary", label: tier, kind: "reactivation" });
-    }
+  if (!c || c.status === "Lost" || p.status === "Dropped") return out;
+  if (p.status === "Parked") {
+    const last = p.lastOrderDate || p.parkedDate;
+    const m = months(last);
+    if (c.status === "Active" && m >= CHECKIN_MONTHS) out.push({ who: "Secretary", label: "Check in · no order " + m + " mo", kind: "checkin" });
+    return out;
+  }
+  const d = days(p.stageDate);
+  const isOrder = ORDER_STAGES.includes(p.stage);
+  if (!isOrder) {
+    const m = months(p.stageDate);
+    if (m >= 3) out.push({ who: "Secretary", label: m >= 12 ? "New project fees" : m >= 9 ? "Reactivation 50%" : m >= 6 ? "Reactivation 40%" : "Reactivation 30%", kind: "reactivation" });
   }
   if (c.status !== "Active") return out;
-  if (c.stage === "Brief sent" && d >= 7) out.push({ who: "Secretary", label: "Brief overdue " + d + "d", kind: "brief" });
-  if (c.stage === "Quote sent" && d >= 90) out.push({ who: "Secretary", label: "Quote expired", kind: "quote" });
-  if (c.stage === "Call scheduled" && c.callDate && c.callDate < t) {
+  if (p.stage === "Brief sent" && d >= 7) out.push({ who: "Secretary", label: "Brief overdue " + d + "d", kind: "brief" });
+  if (p.stage === "Quote sent" && d >= 90) out.push({ who: "Secretary", label: "Quote expired", kind: "quote" });
+  if (p.stage === "Call scheduled" && p.callDate && p.callDate < todayStr()) {
     out.push({ who: "Secretary", label: "Call outcome needed", kind: "call" });
-    out.push({ who: "Manager", label: "Call outcome needed", kind: "call", since: c.callDate });
+    out.push({ who: "Manager", label: "Call outcome needed", kind: "call", since: p.callDate });
   }
-  if (c.stage === "Brief received") out.push({ who: "Manager", label: "Review brief", kind: "review", since: c.stageDate });
-  if (c.stage === "Brief reviewed") out.push({ who: "Manager", label: "Prepare quote", kind: "quote", since: c.stageDate });
-  const n = S.openNotes[c.id] || 0;
-  if (n) out.push({ who: "Manager", label: n === 1 ? "Feedback requested" : n + " feedback requests", kind: "note", since: c.updatedAt });
-  if (!out.some(f => f.who === "Secretary") && !ORDER_STAGES.includes(c.stage) && !MANAGER_STAGES.includes(c.stage) && c.stage !== "Brief received" && d >= 14 && d < 90) {
+  if (p.stage === "Brief received") out.push({ who: "Manager", label: "Review brief", kind: "review", since: p.stageDate });
+  if (p.stage === "Brief reviewed") out.push({ who: "Manager", label: "Prepare quote", kind: "quote", since: p.stageDate });
+  if (isOrder && d >= PARK_NUDGE_DAYS) out.push({ who: "Secretary", label: "Delivered? Park it", kind: "park" });
+  if (!out.some(f => f.who === "Secretary") && !isOrder && !MANAGER_STAGES.includes(p.stage) && p.stage !== "Brief received" && d >= 14 && d < 90) {
     out.push({ who: "Secretary", label: "No movement " + d + "d", kind: "stuck" });
   }
   return out;
 }
-const secretaryFlags = c => flagsFor(c).filter(f => f.who === "Secretary");
-const managerFlags = c => flagsFor(c).filter(f => f.who === "Manager");
+function clientFlags(c) {
+  const out = [];
+  productsOf(c.id).forEach(p => productFlags(p, c).forEach(f => out.push(Object.assign({ product: p }, f))));
+  const n = S.openNotes[c.id] || 0;
+  if (n && c.status !== "Lost") out.push({ who: "Manager", label: n === 1 ? "Feedback requested" : n + " feedback requests", kind: "note", since: c.updatedAt });
+  return out;
+}
+const secFlags = c => clientFlags(c).filter(f => f.who === "Secretary");
+const mgrFlags = c => clientFlags(c).filter(f => f.who === "Manager");
+
+function productTag(p) {
+  if (p.status === "Dropped") return `<span class="tag drop">Dropped</span>`;
+  if (p.status === "Parked") return `<span class="tag park">Parked ${dayWord(days(p.parkedDate))}</span>`;
+  return `<span class="tag">${esc(p.stage)} · ${dayWord(days(p.stageDate))}</span>`;
+}
+function summaryOf(c) {
+  const ps = productsOf(c.id);
+  const active = ps.filter(p => p.status === "Active");
+  const parked = ps.filter(p => p.status === "Parked").length;
+  const parts = [];
+  const byStage = {};
+  active.forEach(p => byStage[p.stage] = (byStage[p.stage] || 0) + 1);
+  Object.keys(byStage).sort((a, b) => STAGES.indexOf(a) - STAGES.indexOf(b)).forEach(s => parts.push({ text: (byStage[s] > 1 ? byStage[s] + " " : "") + s, cls: "" }));
+  if (parked) parts.push({ text: parked + " parked", cls: "park" });
+  if (!parts.length && ps.length) parts.push({ text: "All dropped", cls: "drop" });
+  return parts;
+}
+function lastBatchFor(p, batches) {
+  const mine = batches.filter(b => b.productId === p.id || (!b.productId && p.code && String(b.batchNo).toUpperCase().startsWith(p.code)));
+  return mine.length ? mine[0] : null;   // batches come newest first
+}
+function nextBatchNo(p, batches, c) {
+  if (!p.code || !c.companyCode) return "";
+  let max = 0;
+  const re = new RegExp("^" + p.code + c.companyCode + "(\\d{2,})$", "i");
+  batches.forEach(b => { const m = String(b.batchNo).replace(/\s+/g, "").match(re); if (m) max = Math.max(max, parseInt(m[1], 10)); });
+  return p.code + c.companyCode + String(max + 1).padStart(2, "0");
+}
 
 // ---------- boot / PIN ----------
 async function unlock(pin, silent) {
@@ -320,7 +373,7 @@ async function unlock(pin, silent) {
     showApp();
     await load();
   } catch (e) {
-    if (silent && /fetch|network|Failed/i.test(e.message) && loadCached()) { showApp(); offline(true); return; }
+    if (silent && /fetch|network|Failed/i.test(e.message) && loadCached()) { S.role = S.role || "Secretary"; showApp(); offline(true); return; }
     S.pin = "";
     if (!silent) $("pinErr").textContent = e.message;
     try { if (/PIN/.test(e.message)) localStorage.removeItem(PIN_KEY); } catch (x) {}
@@ -363,12 +416,11 @@ $("lockBtn").addEventListener("click", () => {
 async function load() {
   try {
     const r = await api("list");
-    S.clients = r.clients; S.openNotes = r.openNotes || {}; S.today = r.today;
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ clients: S.clients, openNotes: S.openNotes, at: new Date().toISOString(), role: S.role })); } catch (e) {}
+    S.clients = r.clients; S.products = r.products || []; S.openNotes = r.openNotes || {};
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ clients: S.clients, products: S.products, openNotes: S.openNotes, at: new Date().toISOString(), role: S.role })); } catch (e) {}
     offline(false);
   } catch (e) {
-    if (!loadCached()) { toast(e.message); }
-    else offline(true);
+    if (!loadCached()) toast(e.message); else offline(true);
   }
   renderHome();
 }
@@ -376,7 +428,8 @@ function loadCached() {
   try {
     const c = JSON.parse(localStorage.getItem(CACHE_KEY));
     if (!c) return false;
-    S.clients = c.clients || []; S.openNotes = c.openNotes || {}; if (!S.role) S.role = c.role || "";
+    S.clients = c.clients || []; S.products = c.products || []; S.openNotes = c.openNotes || {};
+    if (!S.role) S.role = c.role || "";
     S.cachedAt = c.at;
     return true;
   } catch (e) { return false; }
@@ -396,7 +449,10 @@ function route() {
 window.addEventListener("hashchange", () => { if (S.role) route(); });
 
 // ---------- home ----------
-function active() { return S.clients.filter(c => c.status === "Active"); }
+const activeClients = () => S.clients.filter(c => c.status === "Active");
+function clientMatchesGroup(c, g) {
+  return productsOf(c.id).some(p => g.parked ? p.status === "Parked" : (p.status === "Active" && g.stages.includes(p.stage)));
+}
 
 function renderHome() {
   if (!S.role) return;
@@ -404,43 +460,48 @@ function renderHome() {
   const wc = $("waitingCard");
   if (isManager()) {
     const items = [];
-    active().forEach(c => managerFlags(c).forEach(f => items.push({ c, f, d: days(f.since || c.stageDate) })));
+    activeClients().forEach(c => mgrFlags(c).forEach(f => items.push({ c, f, d: days(f.since || (f.product && f.product.stageDate)) })));
     items.sort((a, b) => b.d - a.d);
     wc.classList.remove("hidden");
     $("waitingList").innerHTML = items.length ? items.map(it => `
       <div class="w-row" tabindex="0" data-id="${esc(it.c.id)}">
-        <div><div class="r-name">${esc(it.c.brand)}</div><div class="r-meta">${esc(it.f.label)}</div></div>
+        <div><div class="r-name">${esc(it.c.brand)}</div><div class="r-meta">${esc((it.f.product ? it.f.product.name + ": " : "") + it.f.label)}</div></div>
         <span class="tag ${it.d >= 3 ? "hot" : ""}">${dayWord(it.d)}</span>
       </div>`).join("") : '<div class="r-meta">Nothing waiting on you.</div>';
   } else wc.classList.add("hidden");
 
   // Attention bar (the Secretary's follow ups)
-  const flagged = S.clients.filter(c => c.status !== "Lost" && secretaryFlags(c).length);
+  const flagged = S.clients.filter(c => c.status !== "Lost" && secFlags(c).length);
   const bar = $("attnBar");
   if (flagged.length) {
     const counts = {};
-    flagged.forEach(c => secretaryFlags(c).forEach(f => counts[f.kind] = (counts[f.kind] || 0) + 1));
-    const words = { brief: "brief overdue", call: "call outcome needed", quote: "quote expired", reactivation: "reactivation fee due", stuck: "not moving" };
-    const parts = Object.keys(words).filter(k => counts[k]).map(k => counts[k] + " " + words[k]);
+    flagged.forEach(c => secFlags(c).forEach(f => counts[f.kind] = (counts[f.kind] || 0) + 1));
+    const words = { brief: ["brief overdue", "briefs overdue"], call: ["call outcome needed", "call outcomes needed"], quote: ["quote expired", "quotes expired"],
+      park: ["order to park", "orders to park"], checkin: ["parked product to check in on", "parked products to check in on"],
+      reactivation: ["reactivation fee due", "reactivation fees due"], stuck: ["product not moving", "products not moving"] };
+    const parts = Object.keys(words).filter(k => counts[k]).map(k => counts[k] + " " + words[k][counts[k] === 1 ? 0 : 1]);
     bar.className = "attn";
-    bar.innerHTML = `<b>${flagged.length} need attention:</b> ${esc(parts.join(", "))}. ${S.stage === "Attention" ? "Showing them below." : "Tap to see them."}`;
+    bar.innerHTML = `<b>${flagged.length} client${flagged.length === 1 ? "" : "s"} need attention:</b> ${esc(parts.join(", "))}. ${S.stage === "Attention" ? "Showing them below." : "Tap to see them."}`;
   } else {
     bar.className = "attn clear";
     bar.textContent = "Nothing needs chasing right now.";
   }
 
-  // Tiles
+  // Tiles count products; the sub line says how many clients
   $("tiles").innerHTML = GROUPS.map(g => {
-    const list = active().filter(c => g.stages.includes(c.stage));
-    const sub = g.stages.map(s => { const n = list.filter(c => c.stage === s).length; return n ? s + " " + n : ""; }).filter(Boolean).join(", ");
+    const prods = S.products.filter(p => { const c = clientOf(p.clientId); return c && c.status === "Active" && (g.parked ? p.status === "Parked" : (p.status === "Active" && g.stages.includes(p.stage))); });
+    const nClients = new Set(prods.map(p => p.clientId)).size;
     return `<button class="tile ${S.group === g.name ? "on" : ""}" data-group="${esc(g.name)}">
-      <div class="t-lbl">${esc(g.name)}</div><div class="t-num">${list.length}</div><div class="t-sub">${esc(sub || "None")}</div></button>`;
+      <div class="t-lbl">${esc(g.name)}</div><div class="t-num">${prods.length}</div>
+      <div class="t-sub">${prods.length ? (prods.length === 1 ? "product" : "products") + " · " + nClients + " client" + (nClients === 1 ? "" : "s") : "None"}</div></button>`;
   }).join("");
 
-  // Pills: every stage, plus Attention, Paused, Lost
-  const pillDefs = [["All", S.clients.filter(c => c.status === "Active").length], ["Attention", flagged.length]]
-    .concat(STAGES.map(s => [s, active().filter(c => c.stage === s).length]))
-    .concat([["Paused", S.clients.filter(c => c.status === "Paused").length], ["Lost", S.clients.filter(c => c.status === "Lost").length]]);
+  // Pills
+  const ac = activeClients();
+  const pillDefs = [["All", ac.length], ["Attention", flagged.length]]
+    .concat(STAGES.map(s => [s, ac.filter(c => productsOf(c.id).some(p => p.status === "Active" && p.stage === s)).length]))
+    .concat([["Parked", ac.filter(c => productsOf(c.id).some(p => p.status === "Parked")).length],
+             ["Paused", S.clients.filter(c => c.status === "Paused").length], ["Lost", S.clients.filter(c => c.status === "Lost").length]]);
   $("pills").innerHTML = pillDefs.filter(p => p[0] === "All" || p[1] > 0 || p[0] === S.stage)
     .map(p => `<button class="pill ${S.stage === p[0] && !S.group ? "on" : ""}" data-stage="${esc(p[0])}">${esc(p[0])} ${p[1]}</button>`).join("");
 
@@ -451,28 +512,29 @@ function renderList() {
   let list = S.clients.slice();
   if (S.group) {
     const g = GROUPS.find(x => x.name === S.group);
-    list = list.filter(c => c.status === "Active" && g.stages.includes(c.stage));
+    list = list.filter(c => c.status === "Active" && clientMatchesGroup(c, g));
   } else if (S.stage === "All") list = list.filter(c => c.status === "Active");
-  else if (S.stage === "Attention") list = list.filter(c => c.status !== "Lost" && secretaryFlags(c).length);
+  else if (S.stage === "Attention") list = list.filter(c => c.status !== "Lost" && secFlags(c).length);
   else if (S.stage === "Paused" || S.stage === "Lost") list = list.filter(c => c.status === S.stage);
-  else list = list.filter(c => c.status === "Active" && c.stage === S.stage);
+  else if (S.stage === "Parked") list = list.filter(c => c.status === "Active" && productsOf(c.id).some(p => p.status === "Parked"));
+  else list = list.filter(c => c.status === "Active" && productsOf(c.id).some(p => p.status === "Active" && p.stage === S.stage));
 
   const q = S.q.toLowerCase();
-  if (q) list = list.filter(c => [c.brand, c.contact, c.products, c.handle, c.zohoInvoice].join(" ").toLowerCase().includes(q));
+  if (q) list = list.filter(c => [c.brand, c.contact, c.handle, c.zohoInvoice, c.companyCode]
+    .concat(productsOf(c.id).map(p => p.name + " " + p.code)).join(" ").toLowerCase().includes(q));
 
+  const waitingSince = c => { const ps = productsOf(c.id).filter(p => p.status === "Active"); return ps.length ? ps.map(p => p.stageDate).sort()[0] : "9999"; };
   const sorters = {
     updated: (a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)),
-    waiting: (a, b) => String(a.stageDate).localeCompare(String(b.stageDate)),
-    stage: (a, b) => STAGES.indexOf(a.stage) - STAGES.indexOf(b.stage) || String(a.stageDate).localeCompare(String(b.stageDate)),
+    waiting: (a, b) => String(waitingSince(a)).localeCompare(String(waitingSince(b))),
     az: (a, b) => String(a.brand).localeCompare(String(b.brand))
   };
-  list.sort(sorters[S.sort]);
+  list.sort(sorters[S.sort] || sorters.updated);
 
   const heading = S.group ? S.group : S.stage === "All" ? "" : S.stage;
   $("list").innerHTML = (heading ? `<div class="hint" style="margin:0 0 8px">Showing ${esc(heading)} · <button class="back" style="margin:0" id="clearFilter">Show all</button></div>` : "")
     + (list.length ? list.map(c => {
-      const flags = flagsFor(c).filter(f => isManager() || f.who === "Secretary");
-      const d = days(c.stageDate);
+      const flags = clientFlags(c).filter(f => isManager() || f.who === "Secretary");
       const status = c.status !== "Active" ? `<span class="tag grey">${esc(c.status)}</span>` : "";
       return `<button class="row" data-id="${esc(c.id)}">
         <div style="min-width:0">
@@ -480,7 +542,7 @@ function renderList() {
           <div class="r-meta">${esc([c.service, c.channel, c.contact].filter(Boolean).join(" · "))}</div>
         </div>
         <div class="r-right">
-          ${status}<span class="tag">${esc(c.stage)} · ${dayWord(d)}</span>
+          <div class="sum">${status}${summaryOf(c).slice(0, 2).map(s => `<span class="tag ${s.cls}">${esc(s.text)}</span>`).join("")}</div>
           ${flags.slice(0, 1).map(f => `<span class="tag flag">${esc(f.label)}</span>`).join("")}
         </div>
       </button>`;
@@ -512,41 +574,27 @@ async function openClient(id) {
   el.innerHTML = `<button class="back" id="backBtn">&larr; All clients</button><div class="empty">Loading...</div>`;
   window.scrollTo(0, 0);
   try {
-    const r = await api("get", { id });
-    S.current = r;
+    S.current = await api("get", { id });
     renderDetail();
   } catch (e) {
-    const c = S.clients.find(x => x.id === id);
+    const c = clientOf(id);
     el.innerHTML = `<button class="back" id="backBtn">&larr; All clients</button><div class="card"><div class="r-name">${esc(c ? c.brand : "Client")}</div><div class="err">${esc(e.message)}</div></div>`;
   }
 }
-$("detail").addEventListener("click", e => {
-  const b = e.target.closest("button"); if (!b) return;
-  if (b.id === "backBtn") { location.hash = ""; return; }
-  const c = S.current && S.current.client;
-  if (!c) return;
-  if (b.dataset.act === "next") openStageForm(b.dataset.stage);
-  if (b.dataset.act === "move") openStageForm("");
-  if (b.dataset.act === "edit") openClientForm(c);
-  if (b.dataset.act === "feedback") openNoteForm();
-  if (b.dataset.act === "reply") openReplyForm(b.dataset.note);
-  if (b.dataset.act === "status") openStatusForm(b.dataset.status);
-});
+async function refreshCurrent() {
+  await load();
+  if (S.current) { S.current = await api("get", { id: S.current.client.id }); renderDetail(); }
+}
 
-function nextStageFor(c) {
-  let i = STAGES.indexOf(c.stage) + 1;
-  if (c.stage === "Restock") return "Restock";
-  if (c.stage === "Quote sent") return "Samples ordered";
-  while (i < STAGES.length && !isManager() && MANAGER_STAGES.includes(STAGES[i])) i++;
-  return STAGES[i] || "";
+function productOrder(a, b) {
+  const rank = p => p.status === "Active" ? 0 : p.status === "Parked" ? 1 : 2;
+  return rank(a) - rank(b) || String(b.status === "Parked" ? b.parkedDate : b.stageDate).localeCompare(String(a.status === "Parked" ? a.parkedDate : a.stageDate)) || a.name.localeCompare(b.name);
 }
 
 function renderDetail() {
-  const { client: c, timeline, notes, batches } = S.current;
-  const d = days(c.stageDate);
-  const flags = flagsFor(Object.assign({}, c)).filter(f => isManager() || f.who === "Secretary");
-  const next = c.status === "Active" ? nextStageFor(c) : "";
-  const blockedForStaff = !isManager() && (c.stage === "Brief received" || c.stage === "Brief reviewed");
+  const { client: c, products, timeline, notes, batches } = S.current;
+  const ps = products.slice().sort(productOrder);
+  const nParked = ps.filter(p => p.status === "Parked").length, nDropped = ps.filter(p => p.status === "Dropped").length, nActive = ps.length - nParked - nDropped;
   const orders = [];
   batches.forEach(b => {
     const key = b.orderId || b.id;
@@ -559,41 +607,49 @@ function renderDetail() {
   <button class="back" id="backBtn">&larr; All clients</button>
   <div class="card">
     <div class="d-head">
-      <div style="min-width:0"><h1>${esc(c.brand)}</h1><p class="sub">${esc(c.id)} · added ${fmt(c.createdAt)}</p></div>
+      <div style="min-width:0"><h1>${esc(c.brand)}</h1><p class="sub">${esc(c.id)} · added ${fmt(c.createdAt)}${c.status !== "Active" ? " · " + esc(c.status) : ""}</p></div>
       <button class="btn small quiet" data-act="edit">Edit</button>
     </div>
     <div class="facts">
       <div><span class="k">Contact</span>${esc(c.contact || "Not set")}</div>
       <div><span class="k">Channel</span>${esc([c.channel, c.handle].filter(Boolean).join(": ") || "Not set")}</div>
       <div><span class="k">Service</span>${esc(c.service || "Not set")}</div>
+      <div><span class="k">Company code</span>${esc(c.companyCode || "Not set")}</div>
       <div><span class="k">Currency</span>${esc(c.currency || "GHS")}</div>
-      <div style="grid-column:1/-1"><span class="k">Products</span>${esc(c.products || "Not set")}</div>
-      <div><span class="k">Zoho invoice</span>${esc(c.zohoInvoice || "Optional, not added")}</div>
+      <div><span class="k">Last Zoho invoice</span>${esc(c.zohoInvoice || "Optional, not added")}</div>
       ${c.details ? `<div style="grid-column:1/-1"><span class="k">Notes</span>${esc(c.details)}</div>` : ""}
     </div>
-    <div class="stage-now">
-      <div>
-        <div class="k" style="font-size:.68rem;color:var(--brown);font-weight:700;text-transform:uppercase;letter-spacing:.04em">Current stage</div>
-        <div class="big-stage">${esc(c.stage)}</div>
-        <div class="hint" style="margin:0">Since ${fmt(c.stageDate)} (${dayWord(d)})${c.callDate ? " · call on " + fmt(c.callDate) : ""}</div>
-      </div>
-      <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
-        ${c.status !== "Active" ? `<span class="tag grey">${esc(c.status)}</span>` : ""}
-        ${flags.map(f => `<span class="tag flag">${esc(f.label)}</span>`).join("")}
-      </div>
+
+    <div class="stage-now" style="display:block">
+      <div class="k" style="font-size:.68rem;color:var(--brown);font-weight:700;text-transform:uppercase;letter-spacing:.04em">Products</div>
+      <div class="hint" style="margin:2px 0 0">${ps.length} product${ps.length === 1 ? "" : "s"}${nActive ? " · " + nActive + " in progress" : ""}${nParked ? " · " + nParked + " parked" : ""}${nDropped ? " · " + nDropped + " dropped" : ""}. Tap a product to move it.</div>
+      ${ps.map(p => {
+        const lb = lastBatchFor(p, batches);
+        const flags = productFlags(p, c).filter(f => isManager() || f.who === "Secretary");
+        const sub = [p.code, lb && lb.batchNo && lb.batchNo !== "Not recorded" ? "last batch " + lb.batchNo : "",
+          p.lastOrderDate ? "last order " + fmt(p.lastOrderDate) : (p.status === "Dropped" ? "sample only" : "")].filter(Boolean).join(" · ");
+        return `<button class="prow ${p.status === "Dropped" ? "dropped" : ""}" data-pid="${esc(p.id)}">
+          <div style="min-width:0"><div class="r-name">${esc(p.name)}</div><div class="r-meta">${esc(sub)}</div></div>
+          <div class="r-right">${productTag(p)}${flags.slice(0, 1).map(f => `<span class="tag flag">${esc(f.label)}</span>`).join("")}</div>
+        </button>`;
+      }).join("")}
     </div>
-    ${blockedForStaff ? `<div class="banner">Waiting on the Manager to ${c.stage === "Brief received" ? "review the brief" : "prepare the quote"}. It's already flagged for her, so there's nothing to send.</div>` : ""}
+
     <div class="actions">
-      ${c.status === "Active" && next && !blockedForStaff ? `<button class="btn accent" data-act="next" data-stage="${esc(next)}">Move to ${esc(next)}</button>` : ""}
-      ${c.status === "Active" ? `<button class="btn" data-act="move">Pick stage</button>` : `<button class="btn accent" data-act="status" data-status="Active">Reactivate</button>`}
+      <button class="btn accent" data-act="logorder">Log order</button>
+      <button class="btn" data-act="newproduct">+ New product</button>
+      <button class="btn" data-act="update">Add update</button>
       <button class="btn quiet" data-act="feedback">Needs feedback</button>
-      ${c.status === "Active" ? `<button class="btn quiet" data-act="status" data-status="Paused">Pause</button><button class="btn quiet" data-act="status" data-status="Lost">Mark lost</button>` : ""}
+    </div>
+    <div class="actions" style="margin-top:8px">
+      ${c.status === "Active" ? `<button class="small-link" data-act="status" data-status="Paused">Pause client</button><button class="small-link" data-act="status" data-status="Lost">Mark client lost</button>`
+        : `<button class="small-link" data-act="status" data-status="Active">Reactivate client</button>`}
     </div>
   </div>
 
   ${notes.length ? `<h2>Feedback</h2><div class="card">${notes.map(n => `
     <div class="note ${n.status === "Open" ? "open" : ""}">
-      <div class="t-when" style="font-size:.72rem;color:var(--brown)">${esc(n.by)} asked · ${fmt(n.at)} ${fmtTime(n.at)}</div>
+      <div style="font-size:.72rem;color:var(--brown)">${esc(n.by)} asked · ${fmt(n.at)} ${fmtTime(n.at)}</div>
       <div style="margin-top:2px;overflow-wrap:anywhere">${esc(n.text)}</div>
       ${n.reply ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)"><div style="font-size:.72rem;color:var(--brown)">Manager replied · ${fmt(n.repliedAt)}</div><div style="overflow-wrap:anywhere">${esc(n.reply)}</div></div>`
         : (isManager() ? `<button class="btn small accent" style="margin-top:8px" data-act="reply" data-note="${esc(n.id)}">Reply</button>` : `<div class="hint">Waiting for the Manager.</div>`)}
@@ -602,25 +658,53 @@ function renderDetail() {
   ${orders.length ? `<h2>Orders, samples and batches</h2><div class="card">${orders.map(o => `
     <div class="order">
       <div class="order-head"><div><b>${esc(o.kind)}</b> · ${fmt(o.date)}</div><div class="r-meta">${o.zohoInvoice ? "Zoho " + esc(o.zohoInvoice) : ""}</div></div>
-      ${o.lines.filter(l => l.product || l.batchNo).map(l => `<div class="order-line"><span>${esc(l.product || "Product")}${l.qty ? ` <span class="r-meta">x${esc(l.qty)}</span>` : ""}</span><span class="r-meta">${l.batchNo ? "Batch " + esc(l.batchNo) : (o.kind === "Samples ordered" ? "" : "No batch no.")}</span></div>`).join("")}
+      ${o.lines.filter(l => l.product || l.batchNo).map(l => `<div class="order-line"><span>${esc(l.product || "Product")}${l.qty ? ` <span class="r-meta">x${esc(l.qty)}</span>` : ""}</span><span class="r-meta">${l.batchNo ? (l.batchNo === "Not recorded" ? "Batch not recorded" : "Batch " + esc(l.batchNo)) : ""}</span></div>`).join("")}
       ${o.note ? `<div class="r-meta" style="margin-top:6px">${esc(o.note)}</div>` : ""}
     </div>`).join("")}</div>` : ""}
 
   <h2>Timeline</h2>
   <div class="card"><ul class="tl">${timeline.map(t => `
     <li class="${t.stage ? "" : "minor"}">
-      <div class="t-top">${esc(t.stage || "Update")}</div>
+      <div class="t-top">${esc(t.stage || "Update")}${t.products ? ` <span style="font-weight:500;color:var(--brown)">· ${esc(t.products)}</span>` : ""}</div>
       <div class="t-when">${fmt(t.date)} · logged ${fmt(t.at)} ${fmtTime(t.at)} by ${esc(t.by)}</div>
       ${t.note ? `<div class="t-note">${esc(t.note)}</div>` : ""}
     </li>`).join("")}</ul></div>`;
 }
 
-// ---------- forms ----------
-function openSheet(html) { $("sheet").innerHTML = html; $("sheetBg").classList.add("open"); const f = $("sheet").querySelector("input,select,textarea"); if (f && window.innerWidth > 640) f.focus(); }
+$("detail").addEventListener("click", e => {
+  const pr = e.target.closest(".prow");
+  if (pr) { openProductSheet(pr.dataset.pid); return; }
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "backBtn") { location.hash = ""; return; }
+  if (!S.current) return;
+  const a = b.dataset.act;
+  if (a === "edit") openClientForm(S.current.client);
+  if (a === "logorder") openLogOrder();
+  if (a === "newproduct") openNewProduct();
+  if (a === "update") openUpdateForm();
+  if (a === "feedback") openNoteForm();
+  if (a === "reply") openReplyForm(b.dataset.note);
+  if (a === "status") openStatusForm(b.dataset.status);
+});
+
+function nextStageFor(p) {
+  if (p.stage === "Restock" || p.stage === "First order") return "";
+  if (p.stage === "Quote sent") return "Samples ordered";
+  if (["Samples ordered", "Feedback round 1", "Feedback round 2"].includes(p.stage) && !p.lastOrderDate) {
+    let i = STAGES.indexOf(p.stage) + 1; return STAGES[i] || "";
+  }
+  let i = STAGES.indexOf(p.stage) + 1;
+  while (i < STAGES.length && !isManager() && MANAGER_STAGES.includes(STAGES[i])) i++;
+  return STAGES[i] || "";
+}
+
+// ---------- sheets (forms) ----------
+function openSheet(html) { $("sheet").innerHTML = html; $("sheetBg").classList.add("open"); const f = $("sheet").querySelector("input[type=text],select,textarea"); if (f && window.innerWidth > 640) f.focus(); }
 function closeSheet() { $("sheetBg").classList.remove("open"); }
 $("sheetBg").addEventListener("click", e => { if (e.target.id === "sheetBg" || e.target.dataset.close) closeSheet(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
 const opts = (arr, sel) => arr.map(v => `<option ${v === sel ? "selected" : ""}>${esc(v)}</option>`).join("");
+const actionsRow = (id, label) => `<div class="err"></div><div class="actions"><button class="btn accent" id="${id}">${label}</button><button class="btn quiet" data-close="1">Cancel</button></div>`;
 
 async function submit(btn, fn) {
   const err = $("sheet").querySelector(".err");
@@ -629,10 +713,243 @@ async function submit(btn, fn) {
   catch (e) { err.textContent = e.message; }
   finally { btn.disabled = false; btn.textContent = label; }
 }
-async function afterChange(msg) {
-  toast(msg);
-  await load();
-  if (S.current) { const r = await api("get", { id: S.current.client.id }); S.current = r; renderDetail(); }
+async function afterChange(msg) { toast(msg); await refreshCurrent(); }
+
+function productChecklist(selected, filter) {
+  const ps = S.current.products.slice().sort(productOrder).filter(p => filter ? filter(p) || selected.includes(p.id) : true);
+  return `<div id="pChecks">${ps.map(p => `<label class="chk"><input type="checkbox" value="${esc(p.id)}" ${selected.includes(p.id) ? "checked" : ""}>
+    <span style="flex:1">${esc(p.name)}</span>${productTag(p)}</label>`).join("") || '<div class="hint">No products yet.</div>'}</div>`;
+}
+const checkedIds = () => Array.from(document.querySelectorAll("#pChecks input:checked")).map(i => i.value);
+
+// Product action sheet: everything you can do to one product
+function openProductSheet(pid) {
+  const p = S.current.products.find(x => x.id === pid);
+  if (!p) return;
+  const c = S.current.client;
+  const next = p.status === "Active" ? nextStageFor(p) : "";
+  const isOrder = ORDER_STAGES.includes(p.stage);
+  const blocked = !isManager() && p.status === "Active" && (p.stage === "Brief received" || p.stage === "Brief reviewed");
+  const lb = lastBatchFor(p, S.current.batches);
+  openSheet(`
+    <h3>${esc(p.name)}</h3>
+    <p class="sub">${esc([p.code, lb && lb.batchNo ? "last batch " + lb.batchNo : ""].filter(Boolean).join(" · ") || "No code yet")}</p>
+    <div style="margin-top:10px">${productTag(p)} <span class="hint">${p.status === "Parked" ? "Parked since " + fmt(p.parkedDate) : p.status === "Dropped" ? "" : "Since " + fmt(p.stageDate)}${p.callDate ? " · call on " + fmt(p.callDate) : ""}</span></div>
+    ${blocked ? `<div class="banner">Waiting on the Manager to ${p.stage === "Brief received" ? "review the brief" : "prepare the quote"}. It's already flagged for her.</div>` : ""}
+    <div class="actions" style="flex-direction:column;align-items:stretch">
+      ${p.status === "Active" && next && !blocked ? `<button class="btn accent" data-pa="next">Move to ${esc(next)}</button>` : ""}
+      ${p.status === "Active" && isOrder ? `<button class="btn accent" data-pa="park">Delivered, park</button>` : ""}
+      ${p.status === "Parked" ? `<button class="btn accent" data-pa="order">Log new order</button>` : ""}
+      ${p.status !== "Dropped" ? `<button class="btn" data-pa="pick">Pick stage</button>` : ""}
+      ${p.status === "Active" && !isOrder ? `<button class="btn quiet" data-pa="drop">Drop this product</button>` : ""}
+      ${p.status === "Dropped" ? `<button class="btn" data-pa="reactivate">Bring back into progress</button>` : ""}
+      <button class="btn quiet" data-pa="editp">Edit name or code</button>
+      <button class="btn quiet" data-close="1">Close</button>
+    </div>`);
+  $("sheet").querySelectorAll("[data-pa]").forEach(b => b.addEventListener("click", () => {
+    const a = b.dataset.pa;
+    if (a === "next") openStageForm([p.id], next);
+    if (a === "pick") openStageForm([p.id], "");
+    if (a === "park") openParkForm([p.id]);
+    if (a === "order") openStageForm([p.id], p.lastOrderDate ? "Restock" : "First order");
+    if (a === "drop") openDropForm([p.id]);
+    if (a === "reactivate") submitDirect("reactivateProduct", { clientId: c.id, productIds: [p.id] }, "Back in progress");
+    if (a === "editp") openEditProduct(p);
+  }));
+}
+async function submitDirect(action, data, msg) {
+  try { await api(action, data); closeSheet(); await afterChange(msg); } catch (e) { toast(e.message); }
+}
+
+// Stage form: one or more products move together; order and sample stages take product lines
+function openStageForm(preselect, stage) {
+  const c = S.current.client;
+  const choices = STAGES.filter(s => isManager() || !MANAGER_STAGES.includes(s));
+  const first = S.current.products.find(p => p.id === preselect[0]);
+  const startStage = stage || (first ? (nextStageFor(first) || first.stage) : "Reached out");
+  openSheet(`
+    <h3>Update stage</h3>
+    <label>Products</label>
+    ${productChecklist(preselect, p => p.status !== "Dropped")}
+    <label for="sStage">New stage</label><select id="sStage">${opts(choices, startStage)}</select>
+    <label for="sDate">Date it happened</label><input type="date" id="sDate" value="${todayStr()}" max="${todayStr()}">
+    <div id="sCall" class="hidden"><label for="sCallDate">Call date</label><input type="date" id="sCallDate"></div>
+    <div id="sOrder" class="hidden">
+      <label><span id="sOrderLabel">Order lines</span> <span id="sBatchReq" style="font-weight:500"></span></label>
+      <div id="sLines"></div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <button class="small-link" type="button" id="addLine">+ Add another line</button>
+        <button class="small-link" type="button" id="sameBatch">Use one batch number for all</button>
+      </div>
+      <div id="sZohoWrap"><label for="sZoho">Zoho invoice no. (optional)</label><input type="text" id="sZoho"></div>
+    </div>
+    <label for="sNote">Note (optional)</label><textarea id="sNote" placeholder="Short note for the timeline"></textarea>
+    ${!isManager() ? `<div class="hint">Brief reviewed and Quote ready are marked by the Manager.</div>` : ""}
+    ${actionsRow("saveStage", "Save")}`);
+
+  const typed = {};   // keep what was typed per product when the selection changes
+  function saveTyped() {
+    $("sLines").querySelectorAll(".line-row").forEach(r => { if (r.dataset.pid && !r.dataset.extra) typed[r.dataset.pid] = { product: r.querySelector(".lp").value, qty: r.querySelector(".lq").value, batchNo: r.querySelector(".lb").value }; });
+  }
+  function lineRow(p, vals, extra) {
+    const v = vals || {};
+    const row = document.createElement("div");
+    row.className = "line-row"; row.dataset.pid = p.id; if (extra) row.dataset.extra = "1";
+    row.innerHTML = `<input type="text" class="lp" value="${esc(v.product != null ? v.product : p.name)}" aria-label="Product">
+      <input type="text" class="lq" inputmode="numeric" placeholder="Qty" value="${esc(v.qty || "")}" aria-label="Quantity">
+      <input type="text" class="lb" placeholder="Batch no." value="${esc(v.batchNo != null ? v.batchNo : nextBatchNo(p, S.current.batches, c))}" aria-label="Batch number">
+      <button type="button" class="x" aria-label="Remove line">&times;</button>`;
+    row.querySelector(".x").addEventListener("click", () => row.remove());
+    return row;
+  }
+  function buildLines() {
+    saveTyped();
+    const extras = Array.from($("sLines").querySelectorAll(".line-row[data-extra]"));
+    $("sLines").innerHTML = "";
+    checkedIds().forEach(id => { const p = S.current.products.find(x => x.id === id); if (p) $("sLines").appendChild(lineRow(p, typed[id])); });
+    extras.filter(r => checkedIds().includes(r.dataset.pid)).forEach(r => $("sLines").appendChild(r));
+  }
+  const sync = () => {
+    const s = $("sStage").value;
+    $("sCall").classList.toggle("hidden", s !== "Call scheduled");
+    $("sOrder").classList.toggle("hidden", !LINE_STAGES.includes(s));
+    $("sZohoWrap").classList.toggle("hidden", !ORDER_STAGES.includes(s));
+    $("sOrderLabel").textContent = s === "Samples ordered" ? "Sample lines" : "Order lines";
+    $("sBatchReq").textContent = s === "Restock" ? "(batch number required)" : "(batch numbers optional)";
+  };
+  $("pChecks").addEventListener("change", buildLines);
+  $("sStage").addEventListener("change", sync);
+  $("addLine").addEventListener("click", () => {
+    const ids = checkedIds(); if (!ids.length) return;
+    const p = S.current.products.find(x => x.id === ids[0]);
+    const row = lineRow(p, { product: p.name, qty: "", batchNo: "" }, true);
+    // let the extra line pick which product it belongs to
+    const sel = document.createElement("select"); sel.className = "lsel"; sel.setAttribute("aria-label", "Which product");
+    sel.innerHTML = ids.map(id => { const q = S.current.products.find(x => x.id === id); return `<option value="${esc(id)}">${esc(q.name)}</option>`; }).join("");
+    sel.style.gridColumn = "1 / -1";
+    sel.addEventListener("change", () => { row.dataset.pid = sel.value; const q = S.current.products.find(x => x.id === sel.value); row.querySelector(".lp").value = q.name; });
+    row.insertBefore(sel, row.firstChild);
+    $("sLines").appendChild(row);
+  });
+  $("sameBatch").addEventListener("click", () => {
+    const inputs = Array.from($("sLines").querySelectorAll(".lb"));
+    let max = 0;
+    inputs.forEach(i => { const m = i.value.match(/(\d{2})$/); if (m) max = Math.max(max, parseInt(m[1], 10)); });
+    if (!max) return;
+    inputs.forEach(i => { i.value = i.value.replace(/\d{2}$/, String(max).padStart(2, "0")); });
+  });
+  buildLines(); sync();
+
+  $("saveStage").addEventListener("click", e => submit(e.target, async () => {
+    const ids = checkedIds();
+    if (!ids.length) throw new Error("Pick at least one product");
+    const s = $("sStage").value;
+    if (s === "Call scheduled" && !$("sCallDate").value) { $("sCallDate").focus(); throw new Error("Pick the call date"); }
+    const lines = LINE_STAGES.includes(s) ? Array.from($("sLines").querySelectorAll(".line-row")).map(r => ({ productId: r.dataset.pid, product: r.querySelector(".lp").value.trim(), qty: r.querySelector(".lq").value.trim(), batchNo: r.querySelector(".lb").value.trim() })).filter(l => l.product || l.batchNo || l.qty) : [];
+    if (s === "Restock") {
+      if (!lines.length) throw new Error("Add at least one order line with its batch number");
+      const miss = Array.from($("sLines").querySelectorAll(".line-row")).find(r => !r.querySelector(".lb").value.trim());
+      if (miss) { miss.querySelector(".lb").focus(); throw new Error("Enter the batch number for " + miss.querySelector(".lp").value.trim()); }
+    }
+    await api("setStage", { clientId: c.id, productIds: ids, stage: s, date: $("sDate").value || todayStr(), callDate: $("sCallDate").value, note: $("sNote").value, lines, zohoInvoice: $("sZoho").value });
+    await afterChange((ids.length > 1 ? ids.length + " products" : "Product") + " moved to " + s);
+  }));
+}
+
+function openLogOrder() {
+  // start from the products in the most recent order, or every parked product
+  const bs = S.current.batches.filter(b => ORDER_STAGES.includes(b.kind) && b.productId);
+  const lastId = bs.length ? (bs[0].orderId || bs[0].id) : "";
+  let pre = lastId ? Array.from(new Set(bs.filter(b => (b.orderId || b.id) === lastId).map(b => b.productId))) : [];
+  pre = pre.filter(id => { const p = S.current.products.find(x => x.id === id); return p && p.status !== "Dropped"; });
+  if (!pre.length) pre = S.current.products.filter(p => p.status === "Parked").map(p => p.id);
+  const anyOrdered = S.current.products.some(p => pre.includes(p.id) && p.lastOrderDate);
+  openStageForm(pre, anyOrdered ? "Restock" : "First order");
+}
+
+function openParkForm(preselect) {
+  const c = S.current.client;
+  openSheet(`
+    <h3>Delivered, park</h3>
+    <p class="sub">The order is done and delivered. Parked products wait for the next order, and you get a check-in reminder after ${CHECKIN_MONTHS} months without one.</p>
+    <label>Products</label>
+    ${productChecklist(preselect, p => p.status === "Active" && ORDER_STAGES.includes(p.stage))}
+    <label for="pkDate">Delivered on</label><input type="date" id="pkDate" value="${todayStr()}" max="${todayStr()}">
+    <label for="pkNote">Note (optional)</label><textarea id="pkNote"></textarea>
+    ${actionsRow("savePark", "Park")}`);
+  $("savePark").addEventListener("click", e => submit(e.target, async () => {
+    const ids = checkedIds(); if (!ids.length) throw new Error("Pick at least one product");
+    await api("park", { clientId: c.id, productIds: ids, date: $("pkDate").value || todayStr(), note: $("pkNote").value });
+    await afterChange("Parked");
+  }));
+}
+
+function openDropForm(preselect) {
+  const c = S.current.client;
+  openSheet(`
+    <h3>Drop product</h3>
+    <p class="sub">For samples or ideas that didn't move forward. It stays in the history and stops raising reminders.</p>
+    <label>Products</label>
+    ${productChecklist(preselect, p => p.status === "Active")}
+    <label for="dpNote">Reason (optional)</label><textarea id="dpNote"></textarea>
+    ${actionsRow("saveDrop", "Drop")}`);
+  $("saveDrop").addEventListener("click", e => submit(e.target, async () => {
+    const ids = checkedIds(); if (!ids.length) throw new Error("Pick at least one product");
+    await api("drop", { clientId: c.id, productIds: ids, note: $("dpNote").value });
+    await afterChange("Dropped");
+  }));
+}
+
+function openUpdateForm() {
+  const c = S.current.client;
+  openSheet(`
+    <h3>Add update</h3>
+    <p class="sub">Anything worth keeping on the timeline: a credit, a delay, a complaint, a change of plan.</p>
+    <label for="upNote">Update</label><textarea id="upNote"></textarea>
+    <label for="upDate">Date</label><input type="date" id="upDate" value="${todayStr()}" max="${todayStr()}">
+    <label>Which products (optional)</label>
+    ${productChecklist([])}
+    ${actionsRow("saveUpdate", "Add to timeline")}`);
+  $("saveUpdate").addEventListener("click", e => submit(e.target, async () => {
+    if (!$("upNote").value.trim()) { $("upNote").focus(); throw new Error("Write the update"); }
+    await api("addUpdate", { clientId: c.id, note: $("upNote").value, date: $("upDate").value || todayStr(), productIds: checkedIds() });
+    await afterChange("Added to the timeline");
+  }));
+}
+
+function openNewProduct() {
+  const c = S.current.client;
+  const choices = STAGES.filter(s => isManager() || !MANAGER_STAGES.includes(s));
+  openSheet(`
+    <h3>New product</h3>
+    <p class="sub">${esc(c.brand)} wants something new. It gets its own stage; the rest of the client's products stay as they are.</p>
+    <label for="npName">Product name</label><input type="text" id="npName" placeholder="Scalp Mist">
+    <label for="npCode">Product code (optional)</label><input type="text" id="npCode" placeholder="SM" style="text-transform:uppercase">
+    <div class="hint">Batch numbers are built from this code${c.companyCode ? " + " + esc(c.companyCode) : ""} + the batch number.</div>
+    <div class="grid2">
+      <div><label for="npStage">Starting stage</label><select id="npStage">${opts(choices, "Brief sent")}</select></div>
+      <div><label for="npDate">Date</label><input type="date" id="npDate" value="${todayStr()}" max="${todayStr()}"></div>
+    </div>
+    <label for="npNote">Note (optional)</label><textarea id="npNote"></textarea>
+    ${actionsRow("saveNp", "Add product")}`);
+  $("saveNp").addEventListener("click", e => submit(e.target, async () => {
+    if (!$("npName").value.trim()) { $("npName").focus(); throw new Error("Enter the product name"); }
+    await api("addProduct", { clientId: c.id, name: $("npName").value, code: $("npCode").value, stage: $("npStage").value, date: $("npDate").value || todayStr(), note: $("npNote").value });
+    await afterChange("Product added");
+  }));
+}
+
+function openEditProduct(p) {
+  openSheet(`
+    <h3>Edit product</h3>
+    <label for="epName">Product name</label><input type="text" id="epName" value="${esc(p.name)}">
+    <label for="epCode">Product code</label><input type="text" id="epCode" value="${esc(p.code)}" style="text-transform:uppercase">
+    ${actionsRow("saveEp", "Save")}`);
+  $("saveEp").addEventListener("click", e => submit(e.target, async () => {
+    if (!$("epName").value.trim()) { $("epName").focus(); throw new Error("Enter the product name"); }
+    await api("updateProduct", { productId: p.id, name: $("epName").value, code: $("epCode").value });
+    await afterChange("Product updated");
+  }));
 }
 
 function openClientForm(c) {
@@ -646,23 +963,22 @@ function openClientForm(c) {
       <div><label for="fService">Service</label><select id="fService"><option value="">Not sure yet</option>${opts(SERVICES, c.service)}</select></div>
       <div><label for="fChannel">Channel</label><select id="fChannel">${opts(CHANNELS, c.channel || "Email")}</select></div>
       <div><label for="fHandle">Email, number or handle</label><input type="text" id="fHandle" value="${esc(c.handle || "")}"></div>
+      <div><label for="fCompany">Company code</label><input type="text" id="fCompany" inputmode="numeric" value="${esc(c.companyCode || "")}" placeholder="623"></div>
       <div><label for="fCurrency">Currency</label><select id="fCurrency">${opts(["GHS", "USD"], c.currency || "GHS")}</select></div>
-      <div><label for="fZoho">Zoho invoice no. (optional)</label><input type="text" id="fZoho" value="${esc(c.zohoInvoice || "")}"></div>
     </div>
-    <label for="fProducts">Products</label><input type="text" id="fProducts" value="${esc(c.products || "")}" placeholder="Body butter, face serum">
-    ${isNew ? `<div class="grid2">
+    ${isNew ? `<label for="fProducts">Products (separate with commas)</label><input type="text" id="fProducts" placeholder="Body butter, Face serum">
+    <div class="grid2">
       <div><label for="fStage">Starting stage</label><select id="fStage">${opts(stageChoices, "Reached out")}</select></div>
       <div><label for="fDate">Stage date</label><input type="date" id="fDate" value="${todayStr()}" max="${todayStr()}"></div>
-    </div><div class="hint">For clients already in progress, pick their real stage and the date it happened.</div>` : ""}
+    </div><div class="hint">Every product starts at this stage. You can move each one separately afterwards.</div>` : ""}
     <label for="fDetails">Notes</label><textarea id="fDetails" placeholder="Anything worth knowing about this client">${esc(c.details || "")}</textarea>
-    <div class="err"></div>
-    <div class="actions"><button class="btn accent" id="saveClient">${isNew ? "Add client" : "Save"}</button><button class="btn quiet" data-close="1">Cancel</button></div>`);
+    ${actionsRow("saveClient", isNew ? "Add client" : "Save")}`);
   $("saveClient").addEventListener("click", e => submit(e.target, async () => {
     const f = { brand: $("fBrand").value, contact: $("fContact").value, service: $("fService").value, channel: $("fChannel").value,
-      handle: $("fHandle").value, currency: $("fCurrency").value, zohoInvoice: $("fZoho").value, products: $("fProducts").value, details: $("fDetails").value };
+      handle: $("fHandle").value, currency: $("fCurrency").value, companyCode: $("fCompany").value, details: $("fDetails").value };
     if (!f.brand.trim()) { $("fBrand").focus(); throw new Error("Enter the brand name"); }
     if (isNew) {
-      f.stage = $("fStage").value; f.stageDate = $("fDate").value || todayStr();
+      f.products = $("fProducts").value; f.stage = $("fStage").value; f.stageDate = $("fDate").value || todayStr();
       const r = await api("create", { client: f });
       toast("Client added");
       await load();
@@ -674,71 +990,13 @@ function openClientForm(c) {
   }));
 }
 
-function openStageForm(stage) {
-  const c = S.current.client;
-  const choices = STAGES.filter(s => isManager() || !MANAGER_STAGES.includes(s));
-  openSheet(`
-    <h3>Update stage</h3>
-    <p class="sub">${esc(c.brand)} is at ${esc(c.stage)}.</p>
-    <label for="sStage">New stage</label><select id="sStage">${opts(choices, stage || nextStageFor(c) || c.stage)}</select>
-    <label for="sDate">Date it happened</label><input type="date" id="sDate" value="${todayStr()}" max="${todayStr()}">
-    <div id="sCall" class="hidden"><label for="sCallDate">Call date</label><input type="date" id="sCallDate"></div>
-    <div id="sOrder" class="hidden">
-      <label><span id="sOrderLabel">Products in this order</span> <span id="sBatchReq" style="font-weight:500"></span></label>
-      <div id="sLines"></div>
-      <datalist id="prodList">${(c.products || "").split(",").map(x => x.trim()).filter(Boolean).map(x => `<option value="${esc(x)}">`).join("")}</datalist>
-      <button class="btn small quiet" type="button" id="addLine">+ Add product</button>
-      <div id="sZohoWrap"><label for="sZoho">Zoho invoice no. (optional)</label><input type="text" id="sZoho"></div>
-    </div>
-    <label for="sNote">Note (optional)</label><textarea id="sNote" placeholder="Short note for the timeline"></textarea>
-    ${!isManager() ? `<div class="hint">Brief reviewed and Quote ready are marked by the Manager.</div>` : ""}
-    <div class="err"></div>
-    <div class="actions"><button class="btn accent" id="saveStage">Save</button><button class="btn quiet" data-close="1">Cancel</button></div>`);
-  const sync = () => {
-    const s = $("sStage").value;
-    $("sCall").classList.toggle("hidden", s !== "Call scheduled");
-    $("sOrder").classList.toggle("hidden", !LINE_STAGES.includes(s));
-    $("sZohoWrap").classList.toggle("hidden", !ORDER_STAGES.includes(s));
-    $("sOrderLabel").textContent = s === "Samples ordered" ? "Samples in this order" : "Products in this order";
-    $("sBatchReq").textContent = s === "Restock" ? "(batch number required for each)" : "(batch numbers optional)";
-  };
-  const addLine = (prod) => {
-    const row = document.createElement("div");
-    row.className = "line-row";
-    row.innerHTML = `<input type="text" class="lp" list="prodList" placeholder="Product" value="${esc(prod || "")}" aria-label="Product"><input type="text" class="lq" inputmode="numeric" placeholder="Qty" aria-label="Quantity"><input type="text" class="lb" placeholder="Batch no." aria-label="Batch number"><button type="button" class="x" aria-label="Remove product">&times;</button>`;
-    row.querySelector(".x").addEventListener("click", () => row.remove());
-    $("sLines").appendChild(row);
-  };
-  // Start from what they ordered last time; fall back to the products on file.
-  const last = S.current.batches.filter(b => b.kind !== "Samples ordered" && b.product);
-  const lastId = last.length ? (last[0].orderId || last[0].id) : "";
-  const prods = lastId ? last.filter(b => (b.orderId || b.id) === lastId).map(b => b.product)
-    : (c.products || "").split(",").map(x => x.trim()).filter(Boolean);
-  (prods.length ? prods : [""]).forEach(addLine);
-  $("addLine").addEventListener("click", () => { addLine(""); const ins = $("sLines").querySelectorAll(".lp"); ins[ins.length - 1].focus(); });
-  $("sStage").addEventListener("change", sync); sync();
-  $("saveStage").addEventListener("click", e => submit(e.target, async () => {
-    const s = $("sStage").value;
-    if (s === "Call scheduled" && !$("sCallDate").value) { $("sCallDate").focus(); throw new Error("Pick the call date"); }
-    const lines = LINE_STAGES.includes(s) ? Array.from($("sLines").querySelectorAll(".line-row")).map(r => ({ product: r.querySelector(".lp").value.trim(), qty: r.querySelector(".lq").value.trim(), batchNo: r.querySelector(".lb").value.trim() })).filter(l => l.product || l.batchNo) : [];
-    if (s === "Restock") {
-      if (!lines.length) throw new Error("Add at least one product with its batch number");
-      const missing = Array.from($("sLines").querySelectorAll(".line-row")).find(r => r.querySelector(".lp").value.trim() && !r.querySelector(".lb").value.trim());
-      if (missing) { missing.querySelector(".lb").focus(); throw new Error("Enter the batch number for " + missing.querySelector(".lp").value.trim()); }
-    }
-    await api("setStage", { id: c.id, stage: s, date: $("sDate").value || todayStr(), callDate: $("sCallDate").value, note: $("sNote").value, lines, zohoInvoice: $("sZoho").value });
-    await afterChange("Moved to " + s);
-  }));
-}
-
 function openNoteForm() {
   const c = S.current.client;
   openSheet(`
     <h3>Needs feedback</h3>
     <p class="sub">Only for something you're stuck on. Stage updates don't need a message, the app already shows them.</p>
     <label for="nText">What do you need from the Manager on ${esc(c.brand)}?</label><textarea id="nText"></textarea>
-    <div class="err"></div>
-    <div class="actions"><button class="btn accent" id="saveNote">Send</button><button class="btn quiet" data-close="1">Cancel</button></div>`);
+    ${actionsRow("saveNote", "Send")}`);
   $("saveNote").addEventListener("click", e => submit(e.target, async () => {
     if (!$("nText").value.trim()) { $("nText").focus(); throw new Error("Write what you need feedback on"); }
     await api("addNote", { id: c.id, text: $("nText").value });
@@ -752,8 +1010,7 @@ function openReplyForm(noteId) {
     <h3>Reply</h3>
     <div class="note">${esc(n ? n.text : "")}</div>
     <label for="rText">Your reply</label><textarea id="rText"></textarea>
-    <div class="err"></div>
-    <div class="actions"><button class="btn accent" id="saveReply">Reply</button><button class="btn quiet" data-close="1">Cancel</button></div>`);
+    ${actionsRow("saveReply", "Reply")}`);
   $("saveReply").addEventListener("click", e => submit(e.target, async () => {
     if (!$("rText").value.trim()) { $("rText").focus(); throw new Error("Write a reply"); }
     await api("replyNote", { noteId, reply: $("rText").value });
@@ -768,10 +1025,10 @@ function openStatusForm(status) {
   const fee = status === "Active" && m >= 3 ? `<div class="banner">Last movement was ${m} months ago. ${m >= 12 ? "This is treated as a new project with new fees." : "Reactivation fee applies: " + (m >= 9 ? "50%" : m >= 6 ? "40%" : "30%") + "."}</div>` : "";
   openSheet(`
     <h3>${title}${esc(c.brand)}</h3>
+    <p class="sub">${status === "Paused" ? "For a client who has gone quiet in the middle of a project." : status === "Lost" ? "For a client who won't be going ahead." : ""}</p>
     ${fee}
     <label for="stNote">Reason (optional)</label><textarea id="stNote"></textarea>
-    <div class="err"></div>
-    <div class="actions"><button class="btn accent" id="saveStatus">Confirm</button><button class="btn quiet" data-close="1">Cancel</button></div>`);
+    ${actionsRow("saveStatus", "Confirm")}`);
   $("saveStatus").addEventListener("click", e => submit(e.target, async () => {
     await api("setStatus", { id: c.id, status, note: $("stNote").value });
     await afterChange(status === "Active" ? "Reactivated" : status === "Paused" ? "Paused" : "Marked lost");
