@@ -124,6 +124,12 @@ textarea { min-height: 70px; resize: vertical; }
 .note.open { border-color: var(--orange); }
 .batch { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 0.88rem; }
 .batch:first-child { border-top: 0; }
+.order { padding: 10px 0; border-top: 1px solid var(--border); }
+.order:first-child { border-top: 0; padding-top: 0; }
+.order-head { display: flex; justify-content: space-between; gap: 10px; font-size: 0.88rem; }
+.order-line { display: flex; justify-content: space-between; gap: 10px; font-size: 0.88rem; padding: 4px 0 0 10px; border-left: 2px solid var(--orange-soft); margin-top: 6px; }
+.line-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 8px; margin-bottom: 8px; align-items: center; }
+.line-row .x { border: 0; background: none; color: var(--brown); font-size: 1.2rem; cursor: pointer; padding: 4px 6px; }
 
 /* Sheet overlay for forms */
 .sheet-bg { position: fixed; inset: 0; background: rgba(23,19,15,0.45); z-index: 20; display: none; align-items: flex-end; justify-content: center; }
@@ -539,7 +545,13 @@ function renderDetail() {
   const flags = flagsFor(Object.assign({}, c)).filter(f => isManager() || f.who === "Secretary");
   const next = c.status === "Active" ? nextStageFor(c) : "";
   const blockedForStaff = !isManager() && (c.stage === "Brief received" || c.stage === "Brief reviewed");
-  const openNotes = notes.filter(n => n.status === "Open");
+  const orders = [];
+  batches.forEach(b => {
+    const key = b.orderId || b.id;
+    let o = orders.find(x => x.key === key);
+    if (!o) { o = { key, kind: b.kind, date: b.date, zohoInvoice: b.zohoInvoice, note: b.note, lines: [] }; orders.push(o); }
+    o.lines.push(b);
+  });
 
   $("detail").innerHTML = `
   <button class="back" id="backBtn">&larr; All clients</button>
@@ -585,9 +597,12 @@ function renderDetail() {
         : (isManager() ? `<button class="btn small accent" style="margin-top:8px" data-act="reply" data-note="${esc(n.id)}">Reply</button>` : `<div class="hint">Waiting for the Manager.</div>`)}
     </div>`).join("")}</div>` : ""}
 
-  ${batches.length ? `<h2>Orders and batches</h2><div class="card">${batches.map(b => `
-    <div class="batch"><div><b>${esc(b.kind)}</b>${b.batchNo ? " · Batch " + esc(b.batchNo) : ""}<div class="r-meta">${esc(b.note || "")}</div></div>
-    <div style="text-align:right"><div>${fmt(b.date)}</div><div class="r-meta">${b.zohoInvoice ? "Zoho " + esc(b.zohoInvoice) : ""}</div></div></div>`).join("")}</div>` : ""}
+  ${orders.length ? `<h2>Orders and batches</h2><div class="card">${orders.map(o => `
+    <div class="order">
+      <div class="order-head"><div><b>${esc(o.kind)}</b> · ${fmt(o.date)}</div><div class="r-meta">${o.zohoInvoice ? "Zoho " + esc(o.zohoInvoice) : ""}</div></div>
+      ${o.lines.filter(l => l.product || l.batchNo).map(l => `<div class="order-line"><span>${esc(l.product || "Product")}</span><span class="r-meta">${l.batchNo ? "Batch " + esc(l.batchNo) : "No batch no."}</span></div>`).join("")}
+      ${o.note ? `<div class="r-meta" style="margin-top:6px">${esc(o.note)}</div>` : ""}
+    </div>`).join("")}</div>` : ""}
 
   <h2>Timeline</h2>
   <div class="card"><ul class="tl">${timeline.map(t => `
@@ -666,9 +681,13 @@ function openStageForm(stage) {
     <label for="sStage">New stage</label><select id="sStage">${opts(choices, stage || nextStageFor(c) || c.stage)}</select>
     <label for="sDate">Date it happened</label><input type="date" id="sDate" value="${todayStr()}" max="${todayStr()}">
     <div id="sCall" class="hidden"><label for="sCallDate">Call date</label><input type="date" id="sCallDate"></div>
-    <div id="sOrder" class="hidden grid2">
-      <div><label for="sBatch">Batch number <span id="sBatchReq"></span></label><input type="text" id="sBatch"></div>
-      <div><label for="sZoho">Zoho invoice no. (optional)</label><input type="text" id="sZoho"></div>
+    <div id="sOrder" class="hidden">
+      <label>Products in this order <span id="sBatchReq" style="font-weight:500"></span></label>
+      <div class="line-row" style="margin-bottom:2px"><span class="hint" style="margin:0">Product</span><span class="hint" style="margin:0">Batch no.</span><span></span></div>
+      <div id="sLines"></div>
+      <datalist id="prodList">${(c.products || "").split(",").map(x => x.trim()).filter(Boolean).map(x => `<option value="${esc(x)}">`).join("")}</datalist>
+      <button class="btn small quiet" type="button" id="addLine">+ Add product</button>
+      <label for="sZoho">Zoho invoice no. (optional)</label><input type="text" id="sZoho">
     </div>
     <label for="sNote">Note (optional)</label><textarea id="sNote" placeholder="Short note for the timeline"></textarea>
     ${!isManager() ? `<div class="hint">Brief reviewed and Quote ready are marked by the Manager.</div>` : ""}
@@ -678,14 +697,29 @@ function openStageForm(stage) {
     const s = $("sStage").value;
     $("sCall").classList.toggle("hidden", s !== "Call scheduled");
     $("sOrder").classList.toggle("hidden", !ORDER_STAGES.includes(s));
-    $("sBatchReq").textContent = s === "Restock" ? "(required)" : "(optional)";
+    $("sBatchReq").textContent = s === "Restock" ? "(batch number required for each)" : "(batch numbers optional)";
   };
+  const addLine = (prod) => {
+    const row = document.createElement("div");
+    row.className = "line-row";
+    row.innerHTML = `<input type="text" class="lp" list="prodList" placeholder="Product" value="${esc(prod || "")}" aria-label="Product"><input type="text" class="lb" placeholder="Batch no." aria-label="Batch number"><button type="button" class="x" aria-label="Remove product">&times;</button>`;
+    row.querySelector(".x").addEventListener("click", () => row.remove());
+    $("sLines").appendChild(row);
+  };
+  const prods = (c.products || "").split(",").map(x => x.trim()).filter(Boolean);
+  (prods.length ? prods : [""]).forEach(addLine);
+  $("addLine").addEventListener("click", () => { addLine(""); const ins = $("sLines").querySelectorAll(".lp"); ins[ins.length - 1].focus(); });
   $("sStage").addEventListener("change", sync); sync();
   $("saveStage").addEventListener("click", e => submit(e.target, async () => {
     const s = $("sStage").value;
     if (s === "Call scheduled" && !$("sCallDate").value) { $("sCallDate").focus(); throw new Error("Pick the call date"); }
-    if (s === "Restock" && !$("sBatch").value.trim()) { $("sBatch").focus(); throw new Error("Enter the batch number"); }
-    await api("setStage", { id: c.id, stage: s, date: $("sDate").value || todayStr(), callDate: $("sCallDate").value, note: $("sNote").value, batchNo: $("sBatch").value, zohoInvoice: $("sZoho").value });
+    const lines = ORDER_STAGES.includes(s) ? Array.from($("sLines").querySelectorAll(".line-row")).map(r => ({ product: r.querySelector(".lp").value.trim(), batchNo: r.querySelector(".lb").value.trim() })).filter(l => l.product || l.batchNo) : [];
+    if (s === "Restock") {
+      if (!lines.length) throw new Error("Add at least one product with its batch number");
+      const missing = Array.from($("sLines").querySelectorAll(".line-row")).find(r => r.querySelector(".lp").value.trim() && !r.querySelector(".lb").value.trim());
+      if (missing) { missing.querySelector(".lb").focus(); throw new Error("Enter the batch number for " + missing.querySelector(".lp").value.trim()); }
+    }
+    await api("setStage", { id: c.id, stage: s, date: $("sDate").value || todayStr(), callDate: $("sCallDate").value, note: $("sNote").value, lines, zohoInvoice: $("sZoho").value });
     await afterChange("Moved to " + s);
   }));
 }
