@@ -132,18 +132,25 @@ textarea { min-height: 70px; resize: vertical; }
 @media (min-width: 640px) { .sheet-bg { align-items: center; } .sheet { border-radius: 20px; } }
 .sheet h3 { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; margin: 0; }
 
-/* PIN gate */
-.gate { min-height: 80vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
-.gate .card { width: 100%; max-width: 340px; text-align: center; }
-.gate .lockup { width: 180px; filter: var(--logo-filter); margin-bottom: 12px; }
-.gate input { text-align: center; font-size: 1.3rem; letter-spacing: 0.4em; }
+/* PIN gate: same as LCL Inventory and Operations Centre */
+.gate { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px; text-align: center; }
+.gate .word { font-size: 1.3rem; margin-bottom: 24px; }
+.pin-dots { display: flex; gap: 12px; margin-bottom: 22px; }
+.pin-dots span { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--brown); }
+.pin-dots span.filled { background: var(--fg); border-color: var(--fg); }
+.pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 220px; }
+.pin-pad button { padding: 16px 0; border-radius: 14px; border: 1.5px solid var(--border); background: var(--card); font-size: 1.1rem; font-weight: 700; cursor: pointer; }
+.pin-pad button:active { background: var(--orange-soft); }
+.pin-error { color: #B3261E; font-size: 0.75rem; margin-top: 12px; min-height: 16px; max-width: 260px; }
+@media (prefers-color-scheme: dark) { .pin-error { color: #F2B8B5; } }
+body.locked .topbar { display: none; }
 
 .banner { background: var(--muted); color: var(--brown); border-radius: 12px; padding: 9px 12px; font-size: 0.8rem; margin-top: 12px; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 0.85rem; font-weight: 600; z-index: 30; display: none; max-width: 90vw; }
 .hidden { display: none !important; }
 </style>
 </head>
-<body>
+<body class="locked">
 
 <div class="topbar">
   <div class="topbar-in">
@@ -158,14 +165,15 @@ textarea { min-height: 70px; resize: vertical; }
 
 <!-- PIN gate -->
 <div class="gate" id="gate">
-  <div class="card">
-    <img class="lockup" src="../gateway/logo.png?v=1" alt="Lueur Cosmetics Lab">
-    <h1 style="font-size:1.3rem">Client Pipeline</h1>
-    <p class="sub">Enter your PIN</p>
-    <input type="password" id="pinInput" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="PIN" style="margin-top:14px">
-    <div class="err" id="pinErr"></div>
-    <button class="btn accent" id="pinBtn" style="width:100%;margin-top:6px">Unlock</button>
+  <div class="word">LCL Client Pipeline</div>
+  <div class="pin-dots" id="pinDots" aria-label="PIN"><span></span><span></span><span></span><span></span></div>
+  <div class="pin-pad" id="pinPad">
+    <button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button>
+    <button data-n="4">4</button><button data-n="5">5</button><button data-n="6">6</button>
+    <button data-n="7">7</button><button data-n="8">8</button><button data-n="9">9</button>
+    <button data-action="clear">Clear</button><button data-n="0">0</button><button data-action="back" aria-label="Delete">&#9003;</button>
   </div>
+  <div class="pin-error" id="pinErr"></div>
 </div>
 
 <!-- Home -->
@@ -311,13 +319,34 @@ async function unlock(pin, silent) {
   }
 }
 function showApp() {
+  document.body.classList.remove("locked");
   $("gate").classList.add("hidden");
   $("lockBtn").classList.remove("hidden");
   $("roleLabel").textContent = S.role;
   route();
 }
-$("pinBtn").addEventListener("click", () => unlock($("pinInput").value.trim()));
-$("pinInput").addEventListener("keydown", e => { if (e.key === "Enter") unlock($("pinInput").value.trim()); });
+let entered = "";
+function paintDots() { document.querySelectorAll("#pinDots span").forEach((d, i) => d.classList.toggle("filled", i < entered.length)); }
+async function pressKey(k) {
+  if (S.role) return;
+  $("pinErr").textContent = "";
+  if (k === "clear") entered = "";
+  else if (k === "back") entered = entered.slice(0, -1);
+  else if (entered.length < 4) entered += k;
+  paintDots();
+  if (entered.length === 4) {
+    const pin = entered;
+    await unlock(pin);
+    if (!S.role) { entered = ""; paintDots(); }
+  }
+}
+$("pinPad").addEventListener("click", e => { const b = e.target.closest("button"); if (b) pressKey(b.dataset.n || b.dataset.action); });
+document.addEventListener("keydown", e => {
+  if (S.role || $("gate").classList.contains("hidden")) return;
+  if (/^[0-9]$/.test(e.key)) pressKey(e.key);
+  else if (e.key === "Backspace") pressKey("back");
+  else if (e.key === "Escape") pressKey("clear");
+});
 $("lockBtn").addEventListener("click", () => {
   try { localStorage.removeItem(PIN_KEY); } catch (e) {}
   location.hash = ""; location.reload();
@@ -713,7 +742,7 @@ setInterval(() => { if (S.role && !$("home").classList.contains("hidden") && !$(
 (function start() {
   let saved = "";
   try { saved = localStorage.getItem(PIN_KEY) || ""; } catch (e) {}
-  if (saved) unlock(saved, true); else $("pinInput").focus();
+  if (saved) unlock(saved, true);
 })();
 </script>
 </body>
