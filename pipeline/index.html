@@ -687,12 +687,20 @@ $("detail").addEventListener("click", e => {
   if (a === "status") openStatusForm(b.dataset.status);
 });
 
-function nextStageFor(p) {
+// Feedback rounds: Custom Formulation gets 2, every other service (Private Label included) gets 1.
+const SECOND_ROUND_SERVICE = "Custom Formulation";
+function allowsRound2(c) { return !!c && c.service === SECOND_ROUND_SERVICE; }
+function stagesFor(c) {
+  return STAGES.filter(s => (isManager() || !MANAGER_STAGES.includes(s)) && (s !== "Feedback round 2" || allowsRound2(c)));
+}
+function nextStageFor(p, c) {
+  c = c || (S.current && S.current.client);
+  const order = p.lastOrderDate ? "Restock" : "First order";
   if (p.stage === "Restock" || p.stage === "First order") return "";
   if (p.stage === "Quote sent") return "Samples ordered";
-  if (["Samples ordered", "Feedback round 1", "Feedback round 2"].includes(p.stage) && !p.lastOrderDate) {
-    let i = STAGES.indexOf(p.stage) + 1; return STAGES[i] || "";
-  }
+  if (p.stage === "Samples ordered") return "Feedback round 1";
+  if (p.stage === "Feedback round 1") return allowsRound2(c) ? "Feedback round 2" : order;
+  if (p.stage === "Feedback round 2") return order;
   let i = STAGES.indexOf(p.stage) + 1;
   while (i < STAGES.length && !isManager() && MANAGER_STAGES.includes(STAGES[i])) i++;
   return STAGES[i] || "";
@@ -764,7 +772,7 @@ async function submitDirect(action, data, msg) {
 // Stage form: one or more products move together; order and sample stages take product lines
 function openStageForm(preselect, stage) {
   const c = S.current.client;
-  const choices = STAGES.filter(s => isManager() || !MANAGER_STAGES.includes(s));
+  const choices = stagesFor(c);
   const first = S.current.products.find(p => p.id === preselect[0]);
   const startStage = stage || (first ? (nextStageFor(first) || first.stage) : "Reached out");
   openSheet(`
@@ -785,6 +793,7 @@ function openStageForm(preselect, stage) {
     </div>
     <label for="sNote">Note (optional)</label><textarea id="sNote" placeholder="Short note for the timeline"></textarea>
     ${!isManager() ? `<div class="hint">Brief reviewed and Quote ready are marked by the Manager.</div>` : ""}
+    ${!allowsRound2(c) ? `<div class="hint">${esc(c.service || "This service")} gets one feedback round. A second round is only for Custom Formulation${c.service ? "" : " (set the client's service first)"}.</div>` : ""}
     ${actionsRow("saveStage", "Save")}`);
 
   const typed = {};   // keep what was typed per product when the selection changes
@@ -844,6 +853,7 @@ function openStageForm(preselect, stage) {
     const ids = checkedIds();
     if (!ids.length) throw new Error("Pick at least one product");
     const s = $("sStage").value;
+    if (s === "Feedback round 2" && !allowsRound2(c)) throw new Error("Only Custom Formulation clients get a second feedback round");
     if (s === "Call scheduled" && !$("sCallDate").value) { $("sCallDate").focus(); throw new Error("Pick the call date"); }
     const lines = LINE_STAGES.includes(s) ? Array.from($("sLines").querySelectorAll(".line-row")).map(r => ({ productId: r.dataset.pid, product: r.querySelector(".lp").value.trim(), qty: r.querySelector(".lq").value.trim(), batchNo: r.querySelector(".lb").value.trim() })).filter(l => l.product || l.batchNo || l.qty) : [];
     if (s === "Restock") {
@@ -919,7 +929,7 @@ function openUpdateForm() {
 
 function openNewProduct() {
   const c = S.current.client;
-  const choices = STAGES.filter(s => isManager() || !MANAGER_STAGES.includes(s));
+  const choices = stagesFor(c);
   openSheet(`
     <h3>New product</h3>
     <p class="sub">${esc(c.brand)} wants something new. It gets its own stage; the rest of the client's products stay as they are.</p>
@@ -979,6 +989,7 @@ function openClientForm(c) {
     if (!f.brand.trim()) { $("fBrand").focus(); throw new Error("Enter the brand name"); }
     if (isNew) {
       f.products = $("fProducts").value; f.stage = $("fStage").value; f.stageDate = $("fDate").value || todayStr();
+      if (f.stage === "Feedback round 2" && f.service !== SECOND_ROUND_SERVICE) throw new Error("Only Custom Formulation clients get a second feedback round");
       const r = await api("create", { client: f });
       toast("Client added");
       await load();
