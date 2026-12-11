@@ -127,6 +127,11 @@ textarea { min-height: 70px; resize: vertical; }
 .order { padding: 10px 0; border-top: 1px solid var(--border); }
 .order:first-child { border-top: 0; padding-top: 0; }
 .order-head { display: flex; justify-content: space-between; gap: 10px; font-size: 0.88rem; }
+.frow { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--border); padding: 10px 0; cursor: pointer; font: inherit; color: inherit; }
+.frow:first-child { border-top: 0; padding-top: 0; }
+.ficon { flex: none; width: 38px; height: 38px; border-radius: 10px; background: var(--orange-soft); display: grid; place-items: center; font-size: 0.62rem; font-weight: 800; color: var(--fg); letter-spacing: .03em; }
+.preview-img { max-width: 100%; max-height: 50vh; object-fit: contain; display: block; border-radius: 12px; border: 1px solid var(--border); margin-top: 12px; }
+a.btn { text-decoration: none; color: inherit; display: inline-block; }
 .order-line { display: flex; justify-content: space-between; gap: 10px; font-size: 0.88rem; padding: 4px 0 0 10px; border-left: 2px solid var(--orange-soft); margin-top: 6px; }
 .line-row { display: grid; grid-template-columns: minmax(0, 0.6fr) minmax(0, 1fr) auto; grid-template-areas: "p p x" "q b x"; gap: 6px 8px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px dashed var(--border); align-items: center; }
 .line-row .lp { grid-area: p; } .line-row .lq { grid-area: q; } .line-row .lb { grid-area: b; } .line-row .x { grid-area: x; }
@@ -593,6 +598,7 @@ function productOrder(a, b) {
 
 function renderDetail() {
   const { client: c, products, timeline, notes, batches } = S.current;
+  const files = S.current.files || [];
   const ps = products.slice().sort(productOrder);
   const nParked = ps.filter(p => p.status === "Parked").length, nDropped = ps.filter(p => p.status === "Dropped").length, nActive = ps.length - nParked - nDropped;
   const orders = [];
@@ -639,6 +645,7 @@ function renderDetail() {
       <button class="btn accent" data-act="logorder">Log order</button>
       <button class="btn" data-act="newproduct">+ New product</button>
       <button class="btn" data-act="update">Add update</button>
+      <button class="btn" data-act="upload">Upload file</button>
       <button class="btn quiet" data-act="feedback">Needs feedback</button>
     </div>
     <div class="actions" style="margin-top:8px">
@@ -646,6 +653,13 @@ function renderDetail() {
         : `<button class="small-link" data-act="status" data-status="Active">Reactivate client</button>`}
     </div>
   </div>
+
+  ${files.length ? `<h2>Files</h2><div class="card">${files.map(f => `
+    <button class="frow" data-file="${esc(f.id)}">
+      <span class="ficon">${esc(fileExt(f.name))}</span>
+      <span style="flex:1;min-width:0"><span class="r-name" style="display:block;overflow-wrap:anywhere">${esc(f.name)}</span>
+      <span class="r-meta">${esc(f.type)} · received ${fmt(f.date)} · ${esc(sizeWord(f.size))} · by ${esc(f.by)}${f.note ? " · " + esc(f.note) : ""}</span></span>
+    </button>`).join("")}</div>` : ""}
 
   ${notes.length ? `<h2>Feedback</h2><div class="card">${notes.map(n => `
     <div class="note ${n.status === "Open" ? "open" : ""}">
@@ -674,6 +688,8 @@ function renderDetail() {
 $("detail").addEventListener("click", e => {
   const pr = e.target.closest(".prow");
   if (pr) { openProductSheet(pr.dataset.pid); return; }
+  const fr = e.target.closest(".frow");
+  if (fr) { openFileSheet(fr.dataset.file); return; }
   const b = e.target.closest("button"); if (!b) return;
   if (b.id === "backBtn") { location.hash = ""; return; }
   if (!S.current) return;
@@ -683,6 +699,7 @@ $("detail").addEventListener("click", e => {
   if (a === "newproduct") openNewProduct();
   if (a === "update") openUpdateForm();
   if (a === "feedback") openNoteForm();
+  if (a === "upload") openUploadForm();
   if (a === "reply") openReplyForm(b.dataset.note);
   if (a === "status") openStatusForm(b.dataset.status);
 });
@@ -999,6 +1016,92 @@ function openClientForm(c) {
       await afterChange("Details saved");
     }
   }));
+}
+
+// ---------- files (optional) ----------
+const FILE_TYPES = ["Product Development Brief", "Quote", "Label artwork", "Other"];
+const MAX_FILE_MB = 10;
+const BEFORE_BRIEF = ["Reached out", "Brief sent"];
+function fileExt(name) { const m = /\.([a-z0-9]{1,5})$/i.exec(name || ""); return m ? m[1].toUpperCase() : "FILE"; }
+function sizeWord(b) { b = Number(b) || 0; return b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB"; }
+function longDate(d) { return fmt(d); }
+function readAsBase64(file) {
+  return new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => bad(new Error("Couldn't read that file. Try again.")); r.readAsDataURL(file); });
+}
+
+function openUploadForm() {
+  const c = S.current.client;
+  const early = S.current.products.filter(p => p.status === "Active" && BEFORE_BRIEF.includes(p.stage));
+  openSheet(`
+    <h3>Upload file</h3>
+    <p class="sub">Optional. Use it when a client sends a brief or another document worth keeping with ${esc(c.brand)}.</p>
+    <label for="fType">What is it?</label><select id="fType">${opts(FILE_TYPES, "Product Development Brief")}</select>
+    <div id="fLabelWrap" class="hidden"><label for="fLabel">Name it (e.g. Ingredient list)</label><input type="text" id="fLabel" maxlength="60"></div>
+    <label for="fFile">File (PDF, Word or photo, up to ${MAX_FILE_MB} MB)</label>
+    <input type="file" id="fFile" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.heic,.webp,application/pdf,image/*">
+    <label for="fDate">Date received</label><input type="date" id="fDate" value="${todayStr()}" max="${todayStr()}">
+    <label for="fNote">Note (optional)</label><input type="text" id="fNote" maxlength="200" placeholder="e.g. Revised brief, replaces the 2 Dec one">
+    <div id="fMarkWrap">${early.length ? `<label>Also move to Brief received</label>
+      <div class="hint" style="margin:0 0 4px">Untick any product this brief doesn't cover.</div>
+      ${productChecklist(early.map(p => p.id), p => p.status === "Active" && BEFORE_BRIEF.includes(p.stage))}` : ""}</div>
+    <div class="hint" id="fName" style="margin-top:12px"></div>
+    ${actionsRow("saveFile", "Upload")}`);
+  const showName = () => {
+    const t = $("fType").value, f = $("fFile").files[0];
+    $("fLabelWrap").classList.toggle("hidden", t !== "Other");
+    $("fMarkWrap").classList.toggle("hidden", t !== "Product Development Brief");
+    const what = t === "Other" ? ($("fLabel").value.trim() || "...") : t;
+    const ext = f && /\.[a-z0-9]{1,5}$/i.test(f.name) ? f.name.slice(f.name.lastIndexOf(".")).toLowerCase() : "";
+    $("fName").innerHTML = `Will be saved as <b>${esc(c.brand + " " + what + " " + longDate($("fDate").value || todayStr()) + ext)}</b>`;
+  };
+  ["fType", "fLabel", "fFile", "fDate"].forEach(id => { $(id).addEventListener("input", showName); $(id).addEventListener("change", showName); });
+  showName();
+  $("saveFile").addEventListener("click", e => submit(e.target, async () => {
+    const f = $("fFile").files[0], type = $("fType").value;
+    if (!f) throw new Error("Choose the file first");
+    if (f.size > MAX_FILE_MB * 1048576) throw new Error("That file is over " + MAX_FILE_MB + " MB. Ask the client for a smaller copy or a PDF.");
+    if (type === "Other" && !$("fLabel").value.trim()) { $("fLabel").focus(); throw new Error("Name the file, e.g. Ingredient list"); }
+    e.target.textContent = "Uploading...";
+    const data = await readAsBase64(f);
+    const mark = type === "Product Development Brief" && $("pChecks") ? checkedIds() : [];
+    const r = await api("uploadFile", { clientId: c.id, type, label: $("fLabel").value, fileName: f.name, mimeType: f.type, data,
+      date: $("fDate").value || todayStr(), note: $("fNote").value, markProductIds: mark });
+    await afterChange(r.marked ? "Uploaded and moved to Brief received" : "Uploaded");
+  }));
+}
+
+async function openFileSheet(fid) {
+  const f = (S.current.files || []).find(x => x.id === fid);
+  if (!f) return;
+  openSheet(`<h3 style="overflow-wrap:anywhere">${esc(f.name)}</h3>
+    <p class="sub">${esc(f.type)} · received ${fmt(f.date)} · uploaded ${fmt(f.at)} ${fmtTime(f.at)} by ${esc(f.by)}</p>
+    ${f.note ? `<div class="t-note" style="margin-top:6px">${esc(f.note)}</div>` : ""}
+    <div id="fView"><div class="hint" style="margin-top:12px">Opening the file...</div></div>
+    <div class="err"></div>
+    <div class="actions" id="fActs"><button class="btn quiet" data-close="1">Close</button></div>
+    <div class="actions" style="margin-top:8px"><button class="small-link" id="fRemove">Remove this file</button></div>`);
+  $("fRemove").addEventListener("click", () => {
+    $("fRemove").parentElement.innerHTML = `<div style="width:100%"><div class="hint" style="margin:0 0 6px">Remove only if it was uploaded by mistake or to the wrong client. It goes to the Drive trash for 30 days.</div>
+      <button class="btn small" id="fRemoveYes">Yes, remove it</button></div>`;
+    $("fRemoveYes").addEventListener("click", ev => submit(ev.target, async () => {
+      await api("removeFile", { fileRowId: f.id });
+      await afterChange("File removed");
+    }));
+  });
+  try {
+    const r = await api("getFile", { fileRowId: f.id });
+    const bin = atob(r.data), arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([arr], { type: r.mimeType || "application/octet-stream" }));
+    if (!$("fView")) return;
+    $("fView").innerHTML = /^image\//.test(r.mimeType || "") ? `<img class="preview-img" src="${url}" alt="${esc(f.name)}">` : "";
+    $("fActs").innerHTML = `<a class="btn accent" href="${url}" target="_blank" rel="noopener">Open</a>
+      <a class="btn" href="${url}" download="${esc(f.name)}">Download</a>
+      ${isManager() && f.url ? `<a class="btn quiet" href="${esc(f.url)}" target="_blank" rel="noopener">Open in Drive</a>` : ""}
+      <button class="btn quiet" data-close="1">Close</button>`;
+  } catch (e) {
+    if ($("fView")) $("fView").innerHTML = `<div class="err">${esc(e.message)}</div>`;
+  }
 }
 
 function openNoteForm() {
