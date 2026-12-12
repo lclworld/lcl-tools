@@ -364,12 +364,30 @@ async function pull() {
     Q.forEach(q => applyOps(q.ops));
     LAST = new Date().toISOString(); LS.set('asera.lastSync', LAST);
     save();
-    if (!S.Items.length) seed(); else if (!S.Prices.length) seedMoney(); else render();
+    if (!S.Items.length) seed(); else { applyPatches(); if (!S.Prices.length) seedMoney(); else render(); }
   } catch (e) { render(); }
 }
 function seed() {
   const c = buildCatalog();
   commit([{ sheet: 'Items', mode: 'upsert', rows: c.items }, { sheet: 'Recipes', mode: 'upsert', rows: c.recipes }, ...historyOps(c.recipes)]);
+  applyPatches();
+}
+// later corrections to the first run; each applies once (fixed ids)
+const PATCHES = [{ key: 'REF1205', date: '2026-12-05', refills: { E: 2, O: 1 } }];
+function applyPatches() {
+  const ops = [];
+  PATCHES.forEach(pt => {
+    if (S.Ledger.some(r => r.id === `L-${pt.key}-0`)) return;
+    const L = [], B = [];
+    Object.entries(pt.refills).forEach(([p, n]) => {
+      const ref = `B-HIST-${p}`, code = P(p).code + pt.date.slice(2).replace(/-/g, '');
+      const add = (itemId, qty) => L.push({ id: `L-${pt.key}-${L.length}`, ts: pt.date + 'T12:00:00', date: pt.date, type: 'batch', ref, itemId, qty, note: code + ' refills', role: 'manager' });
+      add(`FG-${p}-REF`, n); add('PK-POUCH', -n); add(`LB-${p}-REF`, -n);
+      const b = S.Batches.find(x => x.id === ref); if (b) B.push({ ...b, refill: num(b.refill) + n });
+    });
+    ops.push({ sheet: 'Ledger', mode: 'append', rows: L }); if (B.length) ops.push({ sheet: 'Batches', mode: 'upsert', rows: B });
+  });
+  if (ops.length) commit(ops);
 }
 function historyOps(recipes) {
   if (S.Batches.some(b => String(b.id).startsWith('B-HIST'))) return [];
@@ -1106,6 +1124,7 @@ window.addEventListener('offline', render);
 S = { ...EMPTY(), ...S };
 if (!S.Items.length && !URL_) seed(); else render();
 if (!URL_ && !S.Prices.length) seedMoney();
+if (!URL_ && S.Items.length) applyPatches();
 if (URL_) { flush(); pull(); }
 setInterval(() => { if (URL_ && ROLE) flush().then(() => !BUSY && pull()); }, 120000);
 try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js'); } catch (e) {}
