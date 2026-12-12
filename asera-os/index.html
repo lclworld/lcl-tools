@@ -1156,6 +1156,11 @@ function demoFill() {
 /* =========================================================
    Boot
    ========================================================= */
+document.addEventListener('keydown', e => {
+  if (ROLE || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (/^[0-9]$/.test(e.key)) { e.preventDefault(); pinKey(e.key); }
+  else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); pinKey('del'); }
+});
 window.addEventListener('online', () => { render(); flush(); });
 window.addEventListener('offline', render);
 S = { ...EMPTY(), ...S };
