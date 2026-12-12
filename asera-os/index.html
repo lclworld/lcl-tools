@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Asēra OS</title>
+<meta name="theme-color" content="#313D00">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Cormorant+Garamond:ital,wght@1,500;1,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F6F4F0; --card:#fff; --ink:#22270F; --olive:#313D00; --brown:#5B4239; --mint:#8FECAC;
+  --line:#E7E2D8; --muted:#7C766A; --soft:#EFEBE3;
+  --low:#C8463D; --watch:#B7791F; --ok:#2F8F5B;
+  --E:#EE9F2D; --O:#4BA6D6; --S:#E07FA0;
+  --r:16px; --nav:68px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--ink);font-family:Manrope,system-ui,-apple-system,Segoe UI,sans-serif;font-size:15px;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* layout: full bleed */
+.top{position:sticky;top:0;z-index:20;background:var(--olive);color:var(--bg);display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 18px 12px}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{height:28px;display:block}
+.word{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:600;font-size:28px;letter-spacing:.3px}
+.os{font-size:11px;font-weight:800;letter-spacing:2px;background:var(--mint);color:var(--olive);padding:3px 7px;border-radius:20px}
+.top-r{display:flex;align-items:center;gap:10px}
+.role{font-size:12px;font-weight:700;opacity:.85}
+.icon-btn{color:var(--bg);display:grid;place-items:center;width:38px;height:38px;border-radius:12px}
+.icon-btn:hover{background:rgba(255,255,255,.08)}
+.sync{width:10px;height:10px;border-radius:50%;background:var(--mint)}
+.sync.pend{background:#F2C14E}.sync.off{background:#E58A80}.sync.demo{background:#C9C2B4}
+main{padding:16px 16px calc(var(--nav) + 28px + env(safe-area-inset-bottom));max-width:1180px;margin:0 auto}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs .in{display:flex;width:100%;max-width:640px}
+nav.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 10px;font-size:11.5px;font-weight:700;color:var(--muted)}
+nav.tabs button .pill{display:grid;place-items:center;width:52px;height:30px;border-radius:16px}
+nav.tabs button.on{color:var(--olive)}
+nav.tabs button.on .pill{background:var(--mint)}
+
+h2{font-size:22px;font-weight:800;color:var(--olive);margin:6px 2px 14px;letter-spacing:-.3px}
+h3{font-size:13px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--brown);margin:22px 2px 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.muted{color:var(--muted)} .small{font-size:12.5px}
+.grid{display:grid;gap:12px}
+@media(min-width:760px){.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}}
+.banner{border-radius:14px;padding:11px 14px;font-size:13px;font-weight:600;margin-bottom:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.banner.demo{background:#EDE6F8;color:#4B3A7A}.banner.pend{background:#FFF3D6;color:#7A5A12}.banner.off{background:#FBE3E0;color:#7E2A22}
+.banner button{font-weight:800;text-decoration:underline}
+
+/* KPIs */
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:760px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{border-radius:var(--r);padding:14px 15px;background:#fff;border:1px solid var(--line)}
+.kpi span{font-size:12px;font-weight:700;color:var(--muted)}
+.kpi b{display:block;font-size:24px;font-weight:800;color:var(--olive);margin-top:4px;letter-spacing:-.4px}
+.kpi.hi{background:var(--olive);border-color:var(--olive)}.kpi.hi span{color:#C9D3A6}.kpi.hi b{color:var(--mint)}
+.kpi.alert b{color:var(--low)}
+
+/* product cards */
+.pcard{border-radius:var(--r);overflow:hidden;background:#fff;border:1px solid var(--line)}
+.pc-h{background:var(--pc);color:#fff;padding:13px 15px;display:flex;justify-content:space-between;align-items:baseline}
+.pc-h b{font-size:19px;font-weight:800}.pc-h small{font-size:11.5px;font-weight:700;opacity:.9}
+.pc-g{display:grid;grid-template-columns:repeat(4,1fr)}
+.pc-g div{padding:12px 6px 13px;text-align:center;border-right:1px solid var(--line)}
+.pc-g div:last-child{border-right:0}
+.pc-g span{display:block;font-size:11px;font-weight:700;color:var(--muted)}
+.pc-g b{display:block;font-size:22px;font-weight:800;margin:3px 0 2px;color:var(--ink)}
+.pc-g em{font-style:normal;font-size:10.5px;color:var(--muted)}
+.pc-g b.zero{color:var(--low)}
+.extra{display:flex;gap:12px}
+.extra .card{flex:1;display:flex;justify-content:space-between;align-items:center}
+.extra b{font-size:24px;font-weight:800;color:var(--olive)}
+
+/* lists */
+.list{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line);width:100%;text-align:left}
+.row:last-child{border-bottom:0}
+button.row:hover{background:var(--soft)}
+.row .grow{flex:1;min-width:0}
+.row .t{font-weight:700;font-size:14px}
+.row .s{font-size:12px;color:var(--muted);margin-top:2px}
+.row .n{font-weight:800;font-size:17px;text-align:right;min-width:52px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--c,#C9C2B4)}
+.chip{font-size:11px;font-weight:800;padding:4px 9px;border-radius:20px;white-space:nowrap}
+.chip.low{background:#FBE3E0;color:var(--low)}.chip.watch{background:#FFF0D2;color:var(--watch)}.chip.ok{background:#E1F4E8;color:var(--ok)}
+.empty{padding:22px;text-align:center;color:var(--muted);font-size:13.5px}
+
+/* forms */
+.seg{display:flex;background:var(--soft);border-radius:14px;padding:4px;gap:4px;margin-bottom:14px}
+.seg button{flex:1;padding:9px;border-radius:11px;font-weight:800;font-size:13.5px;color:var(--muted)}
+.seg button.on{background:#fff;color:var(--olive);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+label.f{display:block;font-size:12px;font-weight:800;color:var(--brown);margin:12px 0 6px;letter-spacing:.3px}
+input.i,select.i,textarea.i{width:100%;padding:11px 13px;border:1.5px solid var(--line);border-radius:12px;background:#fff;outline:none}
+input.i:focus,select.i:focus,textarea.i:focus{border-color:var(--olive)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pills button{padding:9px 14px;border-radius:22px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:13.5px}
+.pills button.on{background:var(--pc,var(--olive));border-color:var(--pc,var(--olive));color:#fff}
+.steps{display:grid;gap:8px}
+.stp{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.stp .lbl{font-weight:700;font-size:14px}.stp .lbl small{display:block;font-weight:600;color:var(--muted);font-size:11.5px}
+.ctr{display:flex;align-items:center;gap:6px}
+.ctr button{width:34px;height:34px;border-radius:10px;background:var(--soft);font-size:20px;font-weight:800;color:var(--olive);display:grid;place-items:center}
+.ctr input{width:58px;text-align:center;padding:7px 4px;border:1.5px solid var(--line);border-radius:10px;font-weight:800}
+.stp.on{border-color:var(--olive);background:#FAFBF4}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 18px;border-radius:14px;font-weight:800;font-size:15px;border:1.5px solid var(--olive);color:var(--olive);background:#fff}
+.btn.solid{background:var(--olive);color:var(--mint)}
+.btn.full{width:100%}
+.btn.sm{padding:8px 12px;font-size:13px;border-radius:11px}
+.btn.danger{border-color:var(--low);color:var(--low)}
+.actions{display:flex;gap:10px;margin-top:16px}
+.prev{margin-top:14px}
+table.t{width:100%;border-collapse:collapse;font-size:13.5px}
+table.t th{text-align:left;font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);padding:9px 10px;border-bottom:1px solid var(--line);font-weight:800}
+table.t td{padding:9px 10px;border-bottom:1px solid var(--line)}
+table.t tr:last-child td{border-bottom:0}
+table.t td.r,table.t th.r{text-align:right}
+td.short{color:var(--low);font-weight:800}
+.tw{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow-x:auto}
+.search{display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;margin-bottom:12px}
+.search input{flex:1;border:0;outline:0;padding:11px 0;background:none}
+.hdr-row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+
+/* modal */
+.modal{position:fixed;inset:0;z-index:50;background:rgba(25,28,10,.45);display:none;align-items:flex-end;justify-content:center}
+.modal.show{display:flex}
+.sheet{background:var(--bg);width:100%;max-width:620px;max-height:90vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 18px calc(22px + env(safe-area-inset-bottom))}
+@media(min-width:760px){.modal{align-items:center}.sheet{border-radius:22px}}
+.sheet-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.sheet-h h4{font-size:18px;font-weight:800;color:var(--olive)}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 14px}
+.facts div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px}
+.facts span{display:block;font-size:11px;font-weight:700;color:var(--muted)}.facts b{font-size:17px;font-weight:800}
+
+/* pin */
+.pin{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--olive);color:var(--bg);padding:24px}
+.pin .word{font-size:54px}
+.pin p.tag{opacity:.85;margin:12px 0 14px;font-weight:500;font-size:14px;letter-spacing:.3px}
+.dots{display:flex;gap:14px;margin-bottom:28px}.dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--mint)}.dots i.f{background:var(--mint)}
+.pad{display:grid;grid-template-columns:repeat(3,74px);gap:14px}
+.pad button{height:74px;border-radius:50%;background:rgba(255,255,255,.08);color:var(--bg);font-size:26px;font-weight:700}
+.pad button:active{background:var(--mint);color:var(--olive)}
+.shake{animation:sh .35s}@keyframes sh{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+
+.toast{position:fixed;left:50%;bottom:calc(var(--nav) + 18px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--olive);color:var(--mint);padding:12px 18px;border-radius:14px;font-weight:800;opacity:0;transition:.25s;z-index:60;pointer-events:none;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* manager */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(min-width:760px){.tiles{grid-template-columns:repeat(3,1fr)}}
+.tile{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px 15px;text-align:left;display:flex;flex-direction:column;gap:6px;min-height:128px}
+.tile:hover{border-color:var(--olive)}
+.tile .ti{width:42px;height:42px;border-radius:13px;background:var(--soft);display:grid;place-items:center;color:var(--olive)}
+.tile .tt{font-weight:800;font-size:15.5px;color:var(--olive);margin-top:4px}
+.tile .ts{font-size:12px;color:var(--muted);line-height:1.35}
+.tile.hi{background:var(--olive);border-color:var(--olive)}.tile.hi .ti{background:var(--mint)}.tile.hi .tt{color:var(--mint)}.tile.hi .ts{color:#D5DDB4}.tile.hi .ts b{color:#fff}
+.back{display:inline-flex;align-items:center;gap:4px;font-weight:800;color:var(--brown);font-size:14px;margin:0 0 4px -6px;padding:6px}
+.back svg{width:20px;height:20px}
+.money-hero{background:var(--olive);border-radius:var(--r);padding:18px;color:#D5DDB4;margin-top:6px}
+.money-hero span{font-size:12.5px;font-weight:700}.money-hero b{display:block;font-size:34px;font-weight:800;color:var(--mint);letter-spacing:-.6px;margin:2px 0}.money-hero b.neg{color:#FFB3AA}.money-hero small{font-size:12.5px}
+.det{background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
+.det summary{list-style:none;cursor:pointer;padding:14px 16px;font-weight:800;color:var(--olive);display:flex;justify-content:space-between;align-items:center}
+.det summary::-webkit-details-marker{display:none}
+.det summary::after{content:'+';font-size:20px;color:var(--brown)}
+.det[open] summary::after{content:'×'}
+.det-b{padding:0 14px 14px}
+input.i.mini{width:96px;padding:7px 9px;text-align:right}
+.rep-head{display:flex;align-items:center;gap:14px;background:var(--olive);border-radius:var(--r);padding:16px 18px;margin:6px 0 14px}
+.rep-head img{height:34px}.rep-head b{display:block;color:var(--mint);font-size:16px}.rep-head span{color:#D5DDB4;font-size:12.5px}
+@media print{
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .top,nav.tabs,.noprint,.banner{display:none!important}
+  main{padding:0}
+  body{background:#fff}
+  .card,.tw,.list{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="modal" id="modal" onclick="if(event.target===this)closeModal()"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+/* =========================================================
+   CONFIG  (edit here)
+   ========================================================= */
+const CONFIG = {
+  pins: { staff: '2505', manager: '2635' },
+  products: {
+    E: { name: 'Elyvia',  step: 'Step 1 · Cleanser',    code: 'ELY', color: '#EE9F2D' },
+    O: { name: 'Oryel',   step: 'Step 2 · Serum mist',  code: 'ORY', color: '#4BA6D6' },
+    S: { name: 'Solaris', step: 'Step 3 · Moisturiser', code: 'SOL', color: '#E07FA0' }
+  },
+  channels: ['Website', 'Instagram', 'Wholesale', 'Influencer', 'Gift', 'ACC'],
+  deliveries: ['WeGoo 48 hr', 'Next day rider', 'DHL worldwide', 'Pickup'],
+  yieldPct: 95  // planner batch size = total fill weight ÷ 95%
+};
+// default fill weights in grams (edit per item under Stock > Finished goods > Settings)
+const FILL_G = { E: { REG: 147, DIS: 34.5, REF: 147, SAM: 5 }, O: { REG: 147, DIS: 34.5, REF: 147, SAM: 5 }, S: { REG: 90, DIS: 32, REF: 90, SAM: 5 } };
+// first real production run, loaded once on first setup
+const HISTORY = { date: '2026-12-05', batches: { E: { REG: 6, DIS: 9, SAM: 10 }, O: { REG: 7, DIS: 9, SAM: 12 }, S: { REG: 8, DIS: 9, SAM: 14 } }, influencer: { REG: 2, DIS: 2 },
+  fda: { date: '2026-08-06', REG: 6 },  // 6 regulars of each made for FDA, no boxes
+  counts: [
+    { date: '2026-11-30', note: 'Opening count · November accounting', items: { 'BX-E': 110, 'BX-O': 110, 'BX-S': 62, 'BX-DIS': 60 } },
+    { date: '2026-12-12', note: 'Opening count', items: { 'OP-ARC': 20, 'OP-ST-OLIVE': 20, 'OP-ST-CREAM': 20, 'OP-ST-TAPE': 20 } }
+  ] };
+const LOGO = 'data:image/png;base64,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';
+const PIDS = ['E', 'O', 'S'];
+const SIZES = [['REG', 'Regular'], ['DIS', 'Discovery'], ['REF', 'Refill'], ['SAM', 'Sample']];
+const STICKERS = [['', 'None'], ['OP-ST-OLIVE', 'Olive circle'], ['OP-ST-CREAM', 'Cream circle'], ['OP-ST-TAPE', 'Tape']];
+const OUTERS = [['OP-MAILER', 'Mailer pouch'], ['OP-HANDLE', 'Mailer bag with handle']];
+
+/* Catalogue: 35 packaging items, 14 finished goods, and the recipes */
+function buildCatalog() {
+  const items = [], recipes = [];
+  const add = (id, name, kind, group, product, rp, lead) =>
+    items.push({ id, name, kind, group, product: product || '', reorderPoint: 20, leadDays: lead, supplier: '', unitCost: '', active: 'yes', fillG: '' });
+  const BC = 'Bottles and closures';
+  add('PK-B150', 'White 150 mL Bottle', 'pack', BC, '', 60, 30);
+  add('PK-B100', 'White 100 mL Bottle', 'pack', BC, '', 40, 30);
+  add('PK-B30', 'White 30 mL Bottle', 'pack', BC, '', 60, 30);
+  add('PK-CAP-L', 'White Cap (150 and 100 mL)', 'pack', BC, '', 100, 30);
+  add('PK-CAP30', 'White 30 mL Cap', 'pack', BC, '', 60, 30);
+  add('PK-PMP150', 'White 150 mL Pump Head', 'pack', BC, '', 40, 30);
+  add('PK-SPR150', 'White 150 mL Spray Head', 'pack', BC, '', 40, 30);
+  add('PK-PMP100', 'White 100 mL Pump Head', 'pack', BC, '', 40, 30);
+  add('PK-PMP30', 'White 30 mL Pump Head', 'pack', BC, '', 40, 30);
+  add('PK-SPR30', 'White 30 mL Spray Head', 'pack', BC, '', 20, 30);
+  add('PK-POUCH', 'White Refill Pouch', 'pack', BC, '', 60, 30);
+  add('PK-SACHET', 'White Sample Sachet', 'pack', BC, '', 150, 30);
+  PIDS.forEach(p => SIZES.forEach(([k, l]) =>
+    add(`LB-${p}-${k}`, `${CONFIG.products[p].name} ${l} Label`, 'pack', 'Labels', p, k === 'SAM' ? 60 : 30, 14)));
+  PIDS.forEach(p => add(`BX-${p}`, `${CONFIG.products[p].name} Product Box`, 'pack', 'Boxes', p, 30, 21));
+  add('BX-DIS', 'Discovery Set Box', 'pack', 'Boxes', '', 20, 21);
+  const OP = 'Order packaging';
+  add('OP-MAILER', 'Mailer Pouch', 'pack', OP, '', 40, 14);
+  add('OP-HANDLE', 'Mailer Bag with Handle', 'pack', OP, '', 20, 14);
+  add('OP-ARC', 'ARC Label', 'pack', OP, '', 50, 14);
+  add('OP-TY', 'Thank You Card', 'pack', OP, '', 50, 14);
+  add('OP-ST-OLIVE', 'Olive Circle Sticker', 'pack', OP, '', 40, 14);
+  add('OP-ST-CREAM', 'Cream Circle Sticker', 'pack', OP, '', 40, 14);
+  add('OP-ST-TAPE', 'Tape Sticker', 'pack', OP, '', 40, 14);
+  // finished goods
+  PIDS.forEach(p => SIZES.forEach(([k, l]) =>
+    { add(`FG-${p}-${k}`, `${CONFIG.products[p].name} ${l}`, 'fg', 'Finished goods', p, { REG: 10, DIS: 6, REF: 8, SAM: 25 }[k], 7); items[items.length - 1].fillG = FILL_G[p][k]; }));
+  add('FG-DGS', 'Discovery Gift Set', 'fg', 'Finished goods', '', 6, 7);
+  add('FG-TIS', 'Daily Face Care Tissue', 'fg', 'Finished goods', '', 10, 14);
+  // recipes
+  const heads = {
+    E: { REG: ['PK-B150', 'PK-CAP-L', 'PK-PMP150'], DIS: ['PK-B30', 'PK-CAP30', 'PK-PMP30'] },
+    O: { REG: ['PK-B150', 'PK-CAP-L', 'PK-SPR150'], DIS: ['PK-B30', 'PK-CAP30', 'PK-SPR30'] },
+    S: { REG: ['PK-B100', 'PK-CAP-L', 'PK-PMP100'], DIS: ['PK-B30', 'PK-CAP30', 'PK-PMP30'] }
+  };
+  const r = (sku, ids) => ids.forEach(itemId => recipes.push({ id: `${sku}|${itemId}`, sku, itemId, qty: 1 }));
+  PIDS.forEach(p => {
+    r(`FG-${p}-REG`, [...heads[p].REG, `LB-${p}-REG`, `BX-${p}`]);
+    r(`FG-${p}-DIS`, [...heads[p].DIS, `LB-${p}-DIS`]);
+    r(`FG-${p}-REF`, ['PK-POUCH', `LB-${p}-REF`]);
+    r(`FG-${p}-SAM`, ['PK-SACHET', `LB-${p}-SAM`]);
+  });
+  r('FG-DGS', ['FG-E-DIS', 'FG-O-DIS', 'FG-S-DIS', 'BX-DIS']);
+  return { items, recipes };
+}
+
+/* What can go into an order, and which finished goods each one uses */
+const SELLABLES = [
+  ...PIDS.map(p => ({ id: `${p}-REG`, group: 'Full size', label: CONFIG.products[p].name, p, uses: { [`FG-${p}-REG`]: 1 } })),
+  ...PIDS.map(p => ({ id: `${p}-REF`, group: 'Refill pouches', label: CONFIG.products[p].name + ' refill', p, uses: { [`FG-${p}-REF`]: 1 } })),
+  { id: 'SET-REG', group: 'Sets and bundles', label: 'Daily Skin Reset set', sub: '3 full size + tissue', uses: { 'FG-E-REG': 1, 'FG-O-REG': 1, 'FG-S-REG': 1, 'FG-TIS': 1 } },
+  { id: 'SET-REF', group: 'Sets and bundles', label: 'Refill set', sub: '3 refills + tissue', uses: { 'FG-E-REF': 1, 'FG-O-REF': 1, 'FG-S-REF': 1, 'FG-TIS': 1 } },
+  { id: 'DGS', group: 'Sets and bundles', label: 'Discovery Gift Set', sub: 'assembled set', uses: { 'FG-DGS': 1 } },
+  { id: 'TIS', group: 'Sets and bundles', label: 'Face care tissue', sub: 'per box', uses: { 'FG-TIS': 1 } },
+  ...PIDS.map(p => ({ id: `${p}-SAM`, group: 'Free samples', label: CONFIG.products[p].name + ' sample', p, uses: { [`FG-${p}-SAM`]: 1 } }))
+];
+
+/* =========================================================
+   Utilities
+   ========================================================= */
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = p => p + '-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
+const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const today = () => iso(new Date());
+const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
+const num = v => { const n = Number(v); return isFinite(n) ? n : 0; };
+const fmt = n => Math.round(num(n)).toLocaleString('en-GB');
+const ghs = n => 'GHS ' + num(n).toLocaleString('en-GB', { maximumFractionDigits: 2 });
+const nice = d => { if (!d) return ''; const x = new Date(String(d).slice(0, 10) + 'T12:00:00'); return x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
+const P = p => CONFIG.products[p] || { name: '', color: '#C9C2B4', code: '' };
+
+const I = {
+  home: '<svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+  flask: '<svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7.2 15h9.6"/></svg>',
+  bag: '<svg viewBox="0 0 24 24"><path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
+  box: '<svg viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>',
+  chart: '<svg viewBox="0 0 24 24"><path d="M5 20V11M11 20V5M17 20v-6M3 20h18"/></svg>',
+  gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  print: '<svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><path d="M6 14h12v7H6z"/></svg>'
+};
+
+/* =========================================================
+   State and sync
+   ========================================================= */
+const EMPTY = () => ({ Items: [], Recipes: [], Ledger: [], Batches: [], Orders: [], Prices: [], Expenses: [], Settings: [] });
+let S = LS.get('asera.state', null) || EMPTY();
+let Q = LS.get('asera.queue', []);
+let URL_ = LS.get('asera.url', '');
+let ROLE = LS.get('asera.role', null);
+let LAST = LS.get('asera.lastSync', '');
+let TAB = 'home', D = null, BUSY = false;
+const save = () => { LS.set('asera.state', S); LS.set('asera.queue', Q); };
+const isMgr = () => ROLE === 'manager';
+
+function applyOps(ops) {
+  ops.forEach(op => {
+    const arr = S[op.sheet] || (S[op.sheet] = []);
+    op.rows.forEach(row => {
+      const i = arr.findIndex(x => String(x.id) === String(row.id));
+      if (i > -1) { if (op.mode === 'upsert') arr[i] = { ...row }; }
+      else arr.push({ ...row });
+    });
+  });
+}
+function commit(ops) {
+  applyOps(ops);
+  if (URL_) Q.push({ id: uid('Q'), ops });
+  save(); render(); flush();
+}
+async function flush() {
+  if (!URL_ || BUSY || !navigator.onLine) return;
+  BUSY = true;
+  try {
+    while (Q.length) {
+      const res = await fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ops: Q[0].ops }) });
+      const j = await res.json();
+      if (!j.ok) throw new Error(j.error || 'Sync failed');
+      Q.shift(); save();
+    }
+    BUSY = false;
+    await pull();
+  } catch (e) { BUSY = false; render(); }
+}
+async function pull() {
+  if (!URL_ || !navigator.onLine) return;
+  try {
+    const res = await fetch(URL_ + (URL_.includes('?') ? '&' : '?') + 'action=all&t=' + Date.now());
+    const j = await res.json();
+    if (!j.ok) throw new Error('bad');
+    const fresh = EMPTY();
+    Object.keys(fresh).forEach(k => fresh[k] = j[k] || []);
+    S = fresh;
+    Q.forEach(q => applyOps(q.ops));
+    LAST = new Date().toISOString(); LS.set('asera.lastSync', LAST);
+    save();
+    if (!S.Items.length) seed(); else if (!S.Prices.length) seedMoney(); else render();
+  } catch (e) { render(); }
+}
+function seed() {
+  const c = buildCatalog();
+  commit([{ sheet: 'Items', mode: 'upsert', rows: c.items }, { sheet: 'Recipes', mode: 'upsert', rows: c.recipes }, ...historyOps(c.recipes)]);
+}
+function historyOps(recipes) {
+  if (S.Batches.some(b => String(b.id).startsWith('B-HIST'))) return [];
+  const d = HISTORY.date, ts = d + 'T12:00:00', B = [], L = [];
+  const row = (type, ref, itemId, qty, note) => L.push({ id: `L-HIST-${L.length}`, ts, date: d, type, ref, itemId, qty, note, role: 'manager' });
+  PIDS.forEach(p => {
+    const c = HISTORY.batches[p], id = `B-HIST-${p}`, code = P(p).code + d.slice(2).replace(/-/g, '');
+    B.push({ id, ts, date: d, product: p, batchCode: code, batchG: '', regular: c.REG || 0, discovery: c.DIS || 0, refill: c.REF || 0, sample: c.SAM || 0, wastageG: '', note: 'First production run', role: 'manager' });
+    SIZES.forEach(([k]) => { const n = c[k]; if (!n) return; const sku = `FG-${p}-${k}`;
+      row('batch', id, sku, n, code); recipes.filter(r => r.sku === sku).forEach(r => row('batch', id, r.itemId, -n * num(r.qty), code)); });
+    Object.entries(HISTORY.influencer).forEach(([k, n]) => row('adjust', `J-HIST-${p}-${k}`, `FG-${p}-${k}`, -n, 'Given away · influencer allocation'));
+    const f = HISTORY.fda, note = `FDA samples: ${f.REG} ${P(p).name} regular, no box`;
+    recipes.filter(r => r.sku === `FG-${p}-REG` && !r.itemId.startsWith('BX-')).forEach(r =>
+      L.push({ id: `L-HIST-${L.length}`, ts: f.date + 'T12:00:00', date: f.date, type: 'use', ref: `U-HIST-FDA-${p}`, itemId: r.itemId, qty: -f.REG * num(r.qty), note, role: 'manager' }));
+  });
+  HISTORY.counts.forEach((c, n) => Object.entries(c.items).forEach(([itemId, qty]) =>
+    L.push({ id: `L-HIST-${L.length}`, ts: c.date + 'T08:00:00', date: c.date, type: 'stocktake', ref: `T-HIST-${n}`, itemId, qty, note: c.note, role: 'manager' })));
+  return [{ sheet: 'Batches', mode: 'append', rows: B }, { sheet: 'Ledger', mode: 'append', rows: L }];
+}
+
+/* =========================================================
+   Derived numbers
+   ========================================================= */
+function derive() {
+  const stock = {}, reversed = new Set(), used30 = {}, byId = {}, recipe = {};
+  const since = daysAgo(30);
+  S.Ledger.forEach(r => { const ref = String(r.ref); if (ref.startsWith('REV:')) reversed.add(ref.slice(4)); });
+  S.Ledger.forEach(r => {
+    const q = num(r.qty), ref = String(r.ref);
+    stock[r.itemId] = (stock[r.itemId] || 0) + q;
+    if (q < 0 && r.date >= since && !reversed.has(ref) && !ref.startsWith('REV:') && r.type !== 'stocktake')
+      used30[r.itemId] = (used30[r.itemId] || 0) - q;
+  });
+  S.Items.forEach(i => byId[i.id] = i);
+  S.Recipes.forEach(r => (recipe[r.sku] = recipe[r.sku] || []).push({ itemId: r.itemId, qty: num(r.qty) }));
+  const items = S.Items.filter(i => i.active !== 'no');
+  return { stock, reversed, used30, byId, recipe, items };
+}
+const stk = id => D.stock[id] || 0;
+const nm = id => (D.byId[id] && D.byId[id].name) || id;
+function status(it) {
+  const s = stk(it.id), rp = num(it.reorderPoint), lead = num(it.leadDays) || 14;
+  const rate = (D.used30[it.id] || 0) / 30, runway = rate > 0 ? s / rate : Infinity;
+  let lvl = 'ok';
+  if (s <= 0 || s <= rp || runway < lead) lvl = 'low';
+  else if (s <= rp * 1.5 || runway < lead + 14) lvl = 'watch';
+  return { s, rate, runway, lvl };
+}
+const runText = st => st.runway === Infinity ? 'no use in last 30 days' : st.runway < 1 ? 'runs out today' : `about ${fmt(st.runway)} days left`;
+const chip = lvl => `<span class="chip ${lvl}">${{ low: 'Reorder', watch: 'Watch', ok: 'Good' }[lvl]}</span>`;
+function canMake(sku) {
+  const r = D.recipe[sku]; if (!r || !r.length) return null;
+  return Math.max(0, Math.min(...r.map(c => Math.floor(stk(c.itemId) / (c.qty || 1)))));
+}
+const activeOrders = () => S.Orders.filter(o => !D.reversed.has(String(o.id)));
+const activeBatches = () => S.Batches.filter(b => !D.reversed.has(String(b.id)));
+function soldBySku(from, to) {
+  const m = {};
+  S.Ledger.forEach(r => {
+    const ref = String(r.ref), q = num(r.qty);
+    if (r.type === 'order' && q < 0 && r.date >= from && r.date <= to && !D.reversed.has(ref) && String(r.itemId).startsWith('FG-'))
+      m[r.itemId] = (m[r.itemId] || 0) - q;
+  });
+  return m;
+}
+const unitsIn = (m, filter) => Object.entries(m).filter(([k]) => filter(k)).reduce((a, [, v]) => a + v, 0);
+
+/* =========================================================
+   Shell
+   ========================================================= */
+const app = document.getElementById('app');
+function render() {
+  D = derive();
+  if (!ROLE) { renderPin(); return; }
+  const tabs = [['home', 'Home', I.home], ['make', 'Make', I.flask], ['orders', 'Orders', I.bag], ['stock', 'Stock', I.box]];
+  if (isMgr()) tabs.push(['manager', 'Manager', I.chart]);
+  if (TAB === 'manager' && !isMgr()) TAB = 'home';
+  const scr = { home: scrHome, make: scrMake, orders: scrOrders, stock: scrStock, manager: scrManager }[TAB]();
+  app.innerHTML = header() + `<main>${banner()}${scr}</main>` +
+    `<nav class="tabs"><div class="in">${tabs.map(([k, l, ic]) => `<button class="${TAB === k ? 'on' : ''}" onclick="go('${k}')"><span class="pill">${ic}</span>${l}</button>`).join('')}</div></nav>`;
+  after();
+}
+function go(t) { if (t === 'manager' && TAB === 'manager') MG = null; TAB = t; render(); window.scrollTo(0, 0); }
+function syncState() { return !URL_ ? 'demo' : !navigator.onLine ? 'off' : Q.length ? 'pend' : 'ok'; }
+function header() {
+  const st = syncState();
+  const t = { demo: 'Preview mode', off: 'Offline', pend: 'Syncing', ok: 'Synced' }[st];
+  return `<header class="top"><div class="brand"><img class="logo" src="${LOGO}" alt="asēra"><span class="os">OS</span></div>
+  <div class="top-r"><span class="sync ${st}" title="${t}"></span><span class="role">${isMgr() ? 'Manager' : 'Staff'}</span>
+  <button class="icon-btn" onclick="openSettings()" aria-label="Settings">${I.gear}</button></div></header>`;
+}
+function banner() {
+  const st = syncState();
+  if (st === 'demo') return `<div class="banner demo"><span>Preview mode. Data stays on this device until you connect the Asēra Sheet.</span><span>${!S.Ledger.length ? '<button onclick="demoFill()">Fill sample numbers</button> · ' : ''}<button onclick="openSettings()">Connect</button></span></div>`;
+  if (st === 'off') return `<div class="banner off"><span>You are offline. ${Q.length ? Q.length + ' change(s) will sync when you reconnect.' : 'Showing the last synced numbers.'}</span></div>`;
+  if (st === 'pend') return `<div class="banner pend"><span>${Q.length} change(s) waiting to sync.</span><button onclick="flush()">Sync now</button></div>`;
+  return '';
+}
+let AFTER = [];
+function after() { const a = AFTER; AFTER = []; a.forEach(f => f()); }
+
+function toast(t) { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2200); }
+function openModal(title, html) {
+  document.getElementById('sheet').innerHTML = `<div class="sheet-h"><h4>${title}</h4><button class="icon-btn" style="color:var(--olive)" onclick="closeModal()">${I.x}</button></div>${html}`;
+  document.getElementById('modal').classList.add('show');
+}
+function closeModal() { document.getElementById('modal').classList.remove('show'); }
+
+/* =========================================================
+   PIN
+   ========================================================= */
+let PIN = '';
+function renderPin() {
+  app.innerHTML = `<div class="pin"><img src="${LOGO}" alt="asēra" style="height:72px"><p class="tag">made for your skin to feel safe again</p><span class="os" style="margin-bottom:30px">OPERATING SYSTEM</span>
+  <div class="dots" id="dots">${[0, 1, 2, 3].map(i => `<i class="${i < PIN.length ? 'f' : ''}"></i>`).join('')}</div>
+  <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button onclick="pinKey('${n}')">${n}</button>`).join('')}<span></span><button onclick="pinKey('0')">0</button><button onclick="pinKey('del')" style="font-size:15px">Delete</button></div></div>`;
+}
+function pinKey(k) {
+  PIN = k === 'del' ? PIN.slice(0, -1) : (PIN + k).slice(0, 4);
+  renderPin();
+  if (PIN.length === 4) {
+    const role = PIN === CONFIG.pins.manager ? 'manager' : PIN === CONFIG.pins.staff ? 'staff' : null;
+    if (role) { ROLE = role; LS.set('asera.role', role); PIN = ''; render(); flush(); pull(); }
+    else { const d = document.getElementById('dots'); d.classList.add('shake'); setTimeout(() => { PIN = ''; renderPin(); }, 380); }
+  }
+}
+
+/* =========================================================
+   HOME
+   ========================================================= */
+function scrHome() {
+  const m = today().slice(0, 8) + '01', t = today();
+  const ords = activeOrders().filter(o => o.date >= m && o.date <= t);
+  const sold = soldBySku(m, t);
+  const units = unitsIn(sold, k => !k.endsWith('-SAM'));
+  const alerts = D.items.filter(i => i.kind === 'pack').map(i => ({ i, st: status(i) })).filter(x => x.st.lvl !== 'ok')
+    .sort((a, b) => (a.st.lvl === 'low' ? 0 : 1) - (b.st.lvl === 'low' ? 0 : 1) || a.st.runway - b.st.runway);
+  const kpis = [];
+  if (isMgr()) kpis.push(`<div class="kpi hi"><span>Revenue this month</span><b>${ghs(ords.reduce((a, o) => a + num(o.value), 0))}</b></div>`);
+  kpis.push(`<div class="kpi"><span>Orders this month</span><b>${fmt(ords.length)}</b></div>`);
+  kpis.push(`<div class="kpi"><span>Units sold this month</span><b>${fmt(units)}</b></div>`);
+  kpis.push(`<div class="kpi ${alerts.some(a => a.st.lvl === 'low') ? 'alert' : ''}"><span>Packaging to reorder</span><b>${alerts.filter(a => a.st.lvl === 'low').length}</b></div>`);
+  if (!isMgr()) kpis.push(`<div class="kpi"><span>Discovery sets ready</span><b>${fmt(stk('FG-DGS'))}</b></div>`);
+
+  const cards = PIDS.map(p => `<div class="pcard" style="--pc:${P(p).color}"><div class="pc-h"><b>${P(p).name}</b><small>${P(p).step}</small></div>
+    <div class="pc-g">${SIZES.map(([k, l]) => { const s = stk(`FG-${p}-${k}`), c = canMake(`FG-${p}-${k}`);
+      return `<div><span>${l}</span><b class="${s <= 0 ? 'zero' : ''}">${fmt(s)}</b><em>can make ${c === null ? '·' : fmt(c)}</em></div>`; }).join('')}</div></div>`).join('');
+
+  const ev = events().slice(0, 7);
+  return `<h2>Today at a glance</h2><div class="kpis">${kpis.join('')}</div>
+  <h3>Finished stock</h3><div class="grid g3">${cards}</div>
+  <div class="extra" style="margin-top:12px">
+    <div class="card"><div><div class="t" style="font-weight:800">Discovery Gift Sets</div><div class="small muted">can assemble ${fmt(canMake('FG-DGS') || 0)} more</div></div><b>${fmt(stk('FG-DGS'))}</b></div>
+    <div class="card"><div><div class="t" style="font-weight:800">Face care tissue</div><div class="small muted">boxes in stock</div></div><b>${fmt(stk('FG-TIS'))}</b></div>
+  </div>
+  <h3>Needs attention</h3>
+  <div class="list">${alerts.length ? alerts.slice(0, 8).map(({ i, st }) => `<button class="row" onclick="openItem('${i.id}')"><div class="grow"><div class="t">${esc(i.name)}</div><div class="s">${fmt(st.s)} left · ${runText(st)}</div></div>${chip(st.lvl)}</button>`).join('') : '<div class="empty">All packaging is above its reorder point.</div>'}</div>
+  <h3>Recent activity</h3>
+  <div class="list">${ev.length ? ev.map(evRow).join('') : '<div class="empty">Nothing logged yet. Log a batch under Make, or record an order.</div>'}</div>`;
+}
+
+/* activity */
+function events() {
+  const g = {};
+  S.Ledger.forEach(r => { const k = String(r.ref); (g[k] = g[k] || { ref: k, type: r.type, date: r.date, ts: r.ts, rows: [] }).rows.push(r); });
+  return Object.values(g).sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
+}
+function evInfo(e) {
+  const rev = D.reversed.has(e.ref);
+  if (e.type === 'batch') { const b = S.Batches.find(x => String(x.id) === e.ref) || {};
+    return { t: `${P(b.product).name} batch ${b.batchCode || ''}`, s: SIZES.map(([k, l], i) => { const v = num(b[['regular', 'discovery', 'refill', 'sample'][i]]); return v ? `${v} ${l.toLowerCase()}` : ''; }).filter(Boolean).join(', '), c: P(b.product).color, rev }; }
+  if (e.type === 'order') { const o = S.Orders.find(x => String(x.id) === e.ref) || {};
+    return { t: `Order ${o.orderNo || '(no number)'}`, s: `${orderSummary(o)} · ${o.channel || ''}`, c: 'var(--olive)', rev }; }
+  if (e.type === 'assembly') { const n = e.rows.filter(r => r.itemId === 'FG-DGS').reduce((a, r) => a + num(r.qty), 0);
+    return { t: `Assembled ${n} Discovery Gift Set${n === 1 ? '' : 's'}`, s: '', c: 'var(--brown)', rev }; }
+  if (e.type === 'restock') { const r = e.rows[0]; return { t: `Restock: ${nm(r.itemId)}`, s: `+${fmt(r.qty)}${r.note ? ' · ' + esc(r.note) : ''}`, c: 'var(--ok)', rev }; }
+  if (e.type === 'adjust') { const r = e.rows[0]; return { t: `Adjustment: ${nm(r.itemId)}`, s: `${num(r.qty) > 0 ? '+' : ''}${fmt(r.qty)} · ${esc(r.note || '')}`, c: 'var(--watch)', rev }; }
+  if (e.type === 'use') return { t: e.rows[0].note || 'Packaging used', s: e.rows.map(r => `${fmt(-num(r.qty))} ${nm(r.itemId)}`).join(', '), c: 'var(--brown)', rev };
+  if (e.type === 'stocktake') return { t: 'Stock take', s: `${e.rows.length} item(s) corrected`, c: 'var(--watch)', rev };
+  if (e.type === 'reverse') return { t: 'Reversal', s: 'Undid an earlier entry', c: 'var(--low)', rev: false };
+  return { t: e.type, s: '', c: '#999', rev };
+}
+function evRow(e) {
+  const x = evInfo(e);
+  return `<button class="row" onclick="openEvent('${esc(e.ref)}')"><span class="dot" style="--c:${x.c}"></span><div class="grow"><div class="t" style="${x.rev ? 'text-decoration:line-through;opacity:.55' : ''}">${esc(x.t)}</div><div class="s">${nice(e.date)}${x.s ? ' · ' + x.s : ''}${x.rev ? ' · reversed' : ''}</div></div></button>`;
+}
+function openEvent(ref) {
+  const e = events().find(x => x.ref === ref); if (!e) return;
+  const x = evInfo(e);
+  const canRev = isMgr() && e.type !== 'reverse' && !x.rev;
+  openModal(esc(x.t), `<p class="small muted" style="margin-bottom:10px">${nice(e.date)} · ref ${esc(ref)}</p>
+  <div class="tw"><table class="t"><tr><th>Item</th><th class="r">Change</th></tr>${e.rows.map(r => `<tr><td>${esc(nm(r.itemId))}</td><td class="r" style="font-weight:800;color:${num(r.qty) < 0 ? 'var(--low)' : 'var(--ok)'}">${num(r.qty) > 0 ? '+' : ''}${fmt(r.qty)}</td></tr>`).join('')}</table></div>
+  ${canRev ? `<div class="actions"><button class="btn danger full" onclick="reverseEntry('${esc(ref)}')">Reverse this entry</button></div><p class="small muted" style="margin-top:8px">Reversing puts every number back as it was and keeps a record of the reversal.</p>` : ''}`);
+}
+function reverseEntry(ref) {
+  if (!confirm('Reverse this entry? Every stock change it made will be undone.')) return;
+  const e = events().find(x => x.ref === ref);
+  const rows = e.rows.map(r => ({ id: uid('L'), ts: new Date().toISOString(), date: today(), type: 'reverse', ref: 'REV:' + ref, itemId: r.itemId, qty: -num(r.qty), note: 'Reverses ' + ref, role: ROLE }));
+  closeModal(); commit([{ sheet: 'Ledger', mode: 'append', rows }]); toast('Entry reversed');
+}
+
+/* =========================================================
+   MAKE: batches and set assembly
+   ========================================================= */
+let MAKE = 'batch';
+const FB = { p: 'E', date: today(), code: '', batchG: '', wastageG: '', REG: 0, DIS: 0, REF: 0, SAM: 0, note: '' };
+const FA = { n: 0, date: today(), note: '' };
+const autoCode = p => P(p).code + today().slice(2).replace(/-/g, '');
+function scrMake() {
+  if (!FB.code) FB.code = autoCode(FB.p);
+  const seg = `<div class="seg"><button class="${MAKE === 'batch' ? 'on' : ''}" onclick="MAKE='batch';render()">Log a batch</button><button class="${MAKE === 'asm' ? 'on' : ''}" onclick="MAKE='asm';render()">Assemble gift sets</button></div>`;
+  if (MAKE === 'asm') {
+    AFTER.push(asmPreview);
+    return `<h2>Make</h2>${seg}<div class="card">
+    <p class="small muted">One Elyvia, one Oryel and one Solaris discovery bottle go into one Discovery Set Box to make one Discovery Gift Set.</p>
+    <div class="stp on" style="margin-top:14px"><div class="lbl">Sets assembled<small>can assemble ${fmt(canMake('FG-DGS') || 0)} right now</small></div>${ctr('asm', 'n', FA.n)}</div>
+    <div class="two"><div><label class="f">Date</label><input class="i" type="date" value="${FA.date}" oninput="FA.date=this.value"></div><div><label class="f">Note</label><input class="i" value="${esc(FA.note)}" oninput="FA.note=this.value" placeholder="Optional"></div></div>
+    <div class="prev" id="prev"></div>
+    <div class="actions"><button class="btn solid full" onclick="saveAsm()">Save assembly</button></div></div>`;
+  }
+  AFTER.push(batchPreview);
+  return `<h2>Make</h2>${seg}<div class="card">
+  <label class="f" style="margin-top:0">Product</label>
+  <div class="pills">${PIDS.map(p => `<button style="--pc:${P(p).color}" class="${FB.p === p ? 'on' : ''}" onclick="pickProduct('${p}')">${P(p).name}</button>`).join('')}</div>
+  <div class="two"><div><label class="f">Date</label><input class="i" type="date" value="${FB.date}" oninput="FB.date=this.value"></div>
+  <div><label class="f">Batch code</label><input class="i" value="${esc(FB.code)}" oninput="FB.code=this.value"></div></div>
+  <div class="two"><div><label class="f">Batch size (g)</label><input class="i" inputmode="decimal" value="${esc(FB.batchG)}" oninput="FB.batchG=this.value" placeholder="e.g. 5000"></div>
+  <div><label class="f">Wastage (g)</label><input class="i" inputmode="decimal" value="${esc(FB.wastageG)}" oninput="FB.wastageG=this.value" placeholder="Optional"></div></div>
+  <label class="f">Units filled</label>
+  <div class="steps">${SIZES.map(([k, l]) => `<div class="stp ${FB[k] ? 'on' : ''}" id="st-b-${k}"><div class="lbl">${l}<small>${sizeNote(FB.p, k)}</small></div>${ctr('batch', k, FB[k])}</div>`).join('')}</div>
+  <label class="f">Note</label><input class="i" value="${esc(FB.note)}" oninput="FB.note=this.value" placeholder="Optional">
+  <div class="prev" id="prev"></div>
+  <div class="actions"><button class="btn solid full" onclick="saveBatch()">Save batch</button></div></div>`;
+}
+function sizeNote(p, k) {
+  return { REG: p === 'S' ? '100 mL bottle, pump, box' : p === 'O' ? '150 mL bottle, spray, box' : '150 mL bottle, pump, box',
+    DIS: p === 'O' ? '30 mL bottle, spray' : '30 mL bottle, pump', REF: 'refill pouch', SAM: 'sample sachet' }[k];
+}
+function pickProduct(p) { if (FB.code === autoCode(FB.p)) FB.code = autoCode(p); FB.p = p; render(); }
+function ctr(form, key, val) {
+  return `<div class="ctr"><button onclick="bump('${form}','${key}',-1)" aria-label="less">−</button><input id="c-${form}-${key}" inputmode="numeric" value="${val || ''}" placeholder="0" oninput="setv('${form}','${key}',this.value)"><button onclick="bump('${form}','${key}',1)" aria-label="more">+</button></div>`;
+}
+const FORM = () => ({ batch: FB, asm: FA, ord: FO.lines, plan: PL.c });
+function setv(form, key, v) { FORM()[form][key] = Math.max(0, Math.floor(num(v))); refresh(form, key); }
+function bump(form, key, d) {
+  const o = FORM()[form]; o[key] = Math.max(0, num(o[key]) + d);
+  const el = document.getElementById(`c-${form}-${key}`); if (el) el.value = o[key] || '';
+  refresh(form, key);
+}
+function refresh(form, key) {
+  const box = document.getElementById(`st-${form === 'batch' ? 'b' : form === 'ord' ? 'o' : 'p'}-${key}`);
+  if (box) box.classList.toggle('on', num(FORM()[form][key]) > 0);
+  ({ batch: batchPreview, asm: asmPreview, ord: orderPreview, plan: planPreview })[form]();
+}
+function needTable(need, adds, title, plan) {
+  const rows = Object.entries(need).map(([id, q]) => ({ id, q, have: stk(id) }));
+  const short = rows.filter(r => r.have - r.q < 0);
+  if (!rows.length && !Object.keys(adds || {}).length) return '';
+  return `${adds && Object.keys(adds).length ? `<div class="small" style="font-weight:800;color:var(--ok);margin:4px 0 8px">Adds ${Object.entries(adds).map(([id, q]) => `${fmt(q)} ${esc(nm(id))}`).join(', ')}</div>` : ''}
+  <div class="tw"><table class="t"><tr><th>${title}</th><th class="r">Have</th><th class="r">Uses</th><th class="r">After</th></tr>
+  ${rows.map(r => `<tr><td>${esc(nm(r.id))}</td><td class="r">${fmt(r.have)}</td><td class="r">${fmt(r.q)}</td><td class="r ${r.have - r.q < 0 ? 'short' : ''}">${fmt(r.have - r.q)}</td></tr>`).join('')}</table></div>
+  ${short.length && !plan ? `<p class="small" style="color:var(--low);font-weight:700;margin-top:8px">Short on ${short.length} item(s). You can still save, and the stock will show as negative until you restock or correct it.</p>` : ''}`;
+}
+function skuNeeds(map) {
+  const need = {};
+  Object.entries(map).forEach(([sku, n]) => (D.recipe[sku] || []).forEach(c => need[c.itemId] = (need[c.itemId] || 0) + c.qty * n));
+  return need;
+}
+function batchAdds() { const a = {}; SIZES.forEach(([k]) => { if (num(FB[k]) > 0) a[`FG-${FB.p}-${k}`] = num(FB[k]); }); return a; }
+function batchPreview() { const el = document.getElementById('prev'); if (!el) return; const a = batchAdds(); el.innerHTML = Object.keys(a).length ? needTable(skuNeeds(a), a, 'Packaging used') : ''; }
+function asmPreview() { const el = document.getElementById('prev'); if (!el) return; const n = num(FA.n); el.innerHTML = n ? needTable(skuNeeds({ 'FG-DGS': n }), { 'FG-DGS': n }, 'Uses') : ''; }
+function ledgerRows(type, ref, adds, need, note) {
+  const ts = new Date().toISOString(), rows = [];
+  Object.entries(adds).forEach(([id, q]) => rows.push({ id: uid('L'), ts, date: type === 'batch' ? FB.date : type === 'assembly' ? FA.date : FO.date, type, ref, itemId: id, qty: q, note: note || '', role: ROLE }));
+  Object.entries(need).forEach(([id, q]) => rows.push({ id: uid('L'), ts, date: rows.length ? rows[0].date : today(), type, ref, itemId: id, qty: -q, note: note || '', role: ROLE }));
+  return rows;
+}
+function saveBatch() {
+  const a = batchAdds();
+  if (!Object.keys(a).length) return toast('Enter at least one filled unit');
+  const id = uid('B');
+  const b = { id, ts: new Date().toISOString(), date: FB.date, product: FB.p, batchCode: FB.code, batchG: num(FB.batchG) || '', regular: num(FB.REG), discovery: num(FB.DIS), refill: num(FB.REF), sample: num(FB.SAM), wastageG: num(FB.wastageG) || '', note: FB.note, role: ROLE };
+  commit([{ sheet: 'Batches', mode: 'append', rows: [b] }, { sheet: 'Ledger', mode: 'append', rows: ledgerRows('batch', id, a, skuNeeds(a), FB.code) }]);
+  Object.assign(FB, { REG: 0, DIS: 0, REF: 0, SAM: 0, batchG: '', wastageG: '', note: '', code: '' }); render();
+  toast(`${P(b.product).name} batch saved`);
+}
+function saveAsm() {
+  const n = num(FA.n); if (!n) return toast('Enter how many sets');
+  const id = uid('A');
+  commit([{ sheet: 'Ledger', mode: 'append', rows: ledgerRows('assembly', id, { 'FG-DGS': n }, skuNeeds({ 'FG-DGS': n }), FA.note) }]);
+  FA.n = 0; FA.note = ''; render(); toast(`${n} gift set${n === 1 ? '' : 's'} assembled`);
+}
+
+/* =========================================================
+   ORDERS
+   ========================================================= */
+const FO = { orderNo: '', date: today(), channel: 'Website', delivery: 'WeGoo 48 hr', lines: {}, outer: 'OP-MAILER', sticker: '', value: '', note: '' };
+function orderSummary(o) {
+  let lines = {}; try { lines = typeof o.lines === 'string' ? JSON.parse(o.lines || '{}') : (o.lines || {}); } catch (e) {}
+  return Object.entries(lines).filter(([, q]) => q > 0).map(([id, q]) => { const s = SELLABLES.find(x => x.id === id); return `${q} ${s ? s.label : id}`; }).join(', ') || 'no items';
+}
+function scrOrders() {
+  AFTER.push(orderPreview);
+  const groups = [...new Set(SELLABLES.map(s => s.group))];
+  const recent = activeOrders().slice().sort((a, b) => String(b.ts).localeCompare(String(a.ts))).slice(0, 12);
+  return `<h2>Orders</h2><div class="card">
+  <div class="two"><div><label class="f" style="margin-top:0">Order number</label><input class="i" value="${esc(FO.orderNo)}" oninput="FO.orderNo=this.value" placeholder="Bareconnect no."></div>
+  <div><label class="f" style="margin-top:0">Date</label><input class="i" type="date" value="${FO.date}" oninput="FO.date=this.value"></div></div>
+  <div class="two"><div><label class="f">Channel</label><select class="i" onchange="FO.channel=this.value">${CONFIG.channels.map(c => `<option ${FO.channel === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+  <div><label class="f">Delivery</label><select class="i" onchange="FO.delivery=this.value">${CONFIG.deliveries.map(c => `<option ${FO.delivery === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div></div>
+  ${groups.map(g => `<label class="f">${g}</label><div class="steps">${SELLABLES.filter(s => s.group === g).map(s => `<div class="stp ${FO.lines[s.id] ? 'on' : ''}" id="st-o-${s.id}" ${s.p ? `style="border-left:4px solid ${P(s.p).color}"` : ''}><div class="lbl">${esc(s.label)}${s.sub ? `<small>${s.sub}</small>` : ''}<small>${fmt(stockFor(s))} available</small></div>${ctr('ord', s.id, FO.lines[s.id])}</div>`).join('')}</div>`).join('')}
+  <label class="f">Outer packaging</label><div class="pills">${OUTERS.map(([id, l]) => `<button class="${FO.outer === id ? 'on' : ''}" onclick="FO.outer='${id}';render()">${l}</button>`).join('')}</div>
+  <label class="f">Sticker add on</label><div class="pills">${STICKERS.map(([id, l]) => `<button class="${FO.sticker === id ? 'on' : ''}" onclick="FO.sticker='${id}';render()">${l}</button>`).join('')}</div>
+  <div class="two"><div><label class="f">Order value (GHS)</label><input class="i" inputmode="decimal" value="${esc(FO.value)}" oninput="FO.value=this.value" placeholder="From Bareconnect"></div>
+  <div><label class="f">Note</label><input class="i" value="${esc(FO.note)}" oninput="FO.note=this.value" placeholder="Optional"></div></div>
+  <p class="small muted" style="margin-top:10px">Every order also uses 1 ARC label and 1 thank you card.</p>
+  <div class="prev" id="prev"></div>
+  <div class="actions"><button class="btn solid full" onclick="saveOrder()">Save order</button></div></div>
+  <h3>Recent orders</h3><div class="list">${recent.length ? recent.map(o => `<button class="row" onclick="openEvent('${esc(o.id)}')"><div class="grow"><div class="t">Order ${esc(o.orderNo || '(no number)')}</div><div class="s">${nice(o.date)} · ${esc(orderSummary(o))} · ${esc(o.channel)}</div></div>${isMgr() && num(o.value) ? `<div class="n" style="font-size:14px">${ghs(o.value)}</div>` : ''}</button>`).join('') : '<div class="empty">No orders yet.</div>'}</div>`;
+}
+function stockFor(s) { return Math.min(...Object.entries(s.uses).map(([id, q]) => Math.floor(stk(id) / q))); }
+function orderUse() {
+  const fg = {};
+  Object.entries(FO.lines).forEach(([sid, n]) => { n = num(n); if (!n) return; const s = SELLABLES.find(x => x.id === sid); Object.entries(s.uses).forEach(([id, q]) => fg[id] = (fg[id] || 0) + q * n); });
+  const pack = {};
+  if (Object.keys(fg).length) { pack[FO.outer] = 1; pack['OP-ARC'] = 1; pack['OP-TY'] = 1; if (FO.sticker) pack[FO.sticker] = 1; }
+  return { fg, pack };
+}
+function orderPreview() {
+  const el = document.getElementById('prev'); if (!el) return;
+  const u = orderUse(); el.innerHTML = Object.keys(u.fg).length ? needTable({ ...u.fg, ...u.pack }, null, 'This order takes') : '';
+}
+function saveOrder() {
+  const u = orderUse(); if (!Object.keys(u.fg).length) return toast('Add at least one item');
+  const id = uid('O'), lines = {};
+  Object.entries(FO.lines).forEach(([k, v]) => { if (num(v) > 0) lines[k] = num(v); });
+  const o = { id, ts: new Date().toISOString(), date: FO.date, orderNo: FO.orderNo, channel: FO.channel, delivery: FO.delivery, lines: JSON.stringify(lines), outer: FO.outer, sticker: FO.sticker, value: num(FO.value) || '', note: FO.note, role: ROLE };
+  commit([{ sheet: 'Orders', mode: 'append', rows: [o] }, { sheet: 'Ledger', mode: 'append', rows: ledgerRows('order', id, {}, { ...u.fg, ...u.pack }, FO.orderNo) }]);
+  Object.assign(FO, { orderNo: '', lines: {}, sticker: '', value: '', note: '' }); render(); toast('Order saved');
+}
+
+/* =========================================================
+   STOCK
+   ========================================================= */
+let SMODE = 'pack', SQ = '';
+function scrStock() {
+  const list = D.items.filter(i => i.kind === SMODE && (!SQ || i.name.toLowerCase().includes(SQ.toLowerCase())));
+  const groups = [...new Set(list.map(i => i.group))];
+  return `<div class="hdr-row"><h2>Stock</h2>${isMgr() ? `<button class="btn sm noprint" onclick="openStockTake()">Stock take</button>` : ''}</div>
+  <div class="seg"><button class="${SMODE === 'pack' ? 'on' : ''}" onclick="SMODE='pack';render()">Packaging</button><button class="${SMODE === 'fg' ? 'on' : ''}" onclick="SMODE='fg';render()">Finished goods</button></div>
+  <div class="search">${I.search}<input placeholder="Search" value="${esc(SQ)}" oninput="SQ=this.value;clearTimeout(window._sq);window._sq=setTimeout(()=>{render();const s=document.querySelector('.search input');s.focus();s.setSelectionRange(s.value.length,s.value.length)},250)"></div>
+  ${groups.map(g => `<h3>${g}</h3><div class="list">${list.filter(i => i.group === g).map(i => { const st = status(i);
+    return `<button class="row" onclick="openItem('${i.id}')"><span class="dot" style="--c:${i.product ? P(i.product).color : '#C9C2B4'}"></span><div class="grow"><div class="t">${esc(i.name)}</div><div class="s">${runText(st)}</div></div><div class="n">${fmt(st.s)}</div>${chip(st.lvl)}</button>`; }).join('')}</div>`).join('') || '<div class="empty">No matches.</div>'}`;
+}
+let ITAB = 'restock';
+function openItem(id, tab) {
+  if (tab) ITAB = tab;
+  const i = D.byId[id]; if (!i) return; const st = status(i);
+  const tabs = [['restock', 'Restock'], ['adjust', 'Adjust']]; if (isMgr()) tabs.push(['settings', 'Settings']);
+  if (!tabs.some(t => t[0] === ITAB)) ITAB = 'restock';
+  let body = '';
+  if (ITAB === 'restock') body = `<div class="two"><div><label class="f">Quantity received</label><input class="i" id="m-q" inputmode="numeric" placeholder="0"></div><div><label class="f">Date</label><input class="i" id="m-d" type="date" value="${today()}"></div></div>
+    ${isMgr() ? `<div class="two"><div><label class="f">Unit cost (GHS)</label><input class="i" id="m-c" inputmode="decimal" placeholder="Optional" value="${esc(i.unitCost)}"></div><div><label class="f">Supplier</label><input class="i" id="m-s" placeholder="Optional" value="${esc(i.supplier)}"></div></div>` : ''}
+    <label class="f">Note</label><input class="i" id="m-n" placeholder="e.g. sea freight, invoice no.">
+    <div class="actions"><button class="btn solid full" onclick="saveRestock('${id}')">Add to stock</button></div>`;
+  if (ITAB === 'adjust') body = `<label class="f">What happened</label><select class="i" id="m-r">
+    <option value="-|Spoiled or damaged">Spoiled or damaged (remove)</option><option value="-|Used outside the system">Used outside the system (remove)</option><option value="-|Given away">Given away (remove)</option><option value="+|Found or count correction">Found or count correction (add)</option></select>
+    <div class="two"><div><label class="f">Quantity</label><input class="i" id="m-q" inputmode="numeric" placeholder="0"></div><div><label class="f">Date</label><input class="i" id="m-d" type="date" value="${today()}"></div></div>
+    <label class="f">Note</label><input class="i" id="m-n" placeholder="Optional">
+    <div class="actions"><button class="btn solid full" onclick="saveAdjust('${id}')">Save adjustment</button></div>`;
+  if (ITAB === 'settings') body = `<label class="f">Name</label><input class="i" id="m-name" value="${esc(i.name)}">
+    <div class="two"><div><label class="f">Reorder point</label><input class="i" id="m-rp" inputmode="numeric" value="${esc(i.reorderPoint)}"></div><div><label class="f">Lead time (days)</label><input class="i" id="m-ld" inputmode="numeric" value="${esc(i.leadDays)}"></div></div>
+    <div class="two"><div><label class="f">Unit cost (GHS)</label><input class="i" id="m-c" inputmode="decimal" value="${esc(i.unitCost)}"></div><div><label class="f">Supplier</label><input class="i" id="m-s" value="${esc(i.supplier)}"></div></div>
+    ${i.kind === 'fg' && i.product ? `<label class="f">Fill weight per unit (g)</label><input class="i" id="m-fg" inputmode="decimal" value="${esc(i.fillG)}"><p class="small muted" style="margin-top:6px">The actual grams that go into one unit. The batch planner uses this.</p>` : ''}
+    <p class="small muted" style="margin-top:8px">Lead time is how long a reorder takes to arrive. Use the sea freight time if that is how it ships.</p>
+    <div class="actions"><button class="btn solid full" onclick="saveItemSettings('${id}')">Save settings</button></div>`;
+  openModal(esc(i.name), `<div class="facts"><div><span>In stock</span><b>${fmt(st.s)}</b></div><div><span>Used, 30 days</span><b>${fmt(D.used30[id] || 0)}</b></div><div><span>Reorder at</span><b>${fmt(i.reorderPoint)}</b></div></div>
+  <p class="small" style="margin:-4px 0 12px">${chip(st.lvl)} <span class="muted">${runText(st)}${num(i.leadDays) ? `, reorders take ${fmt(i.leadDays)} days` : ''}</span></p>
+  <div class="seg">${tabs.map(([k, l]) => `<button class="${ITAB === k ? 'on' : ''}" onclick="openItem('${id}','${k}')">${l}</button>`).join('')}</div>${body}`);
+}
+const val = id => (document.getElementById(id) || {}).value || '';
+function saveRestock(id) {
+  const q = Math.floor(num(val('m-q'))); if (q <= 0) return toast('Enter the quantity received');
+  const ref = uid('R'), ops = [{ sheet: 'Ledger', mode: 'append', rows: [{ id: uid('L'), ts: new Date().toISOString(), date: val('m-d') || today(), type: 'restock', ref, itemId: id, qty: q, note: [val('m-n'), val('m-c') ? 'GHS ' + val('m-c') + '/unit' : ''].filter(Boolean).join(' · '), role: ROLE }] }];
+  if (isMgr() && (val('m-c') || val('m-s'))) ops.push({ sheet: 'Items', mode: 'upsert', rows: [{ ...D.byId[id], unitCost: val('m-c') || D.byId[id].unitCost, supplier: val('m-s') || D.byId[id].supplier }] });
+  closeModal(); commit(ops); toast(`Added ${q} to ${nm(id)}`);
+}
+function saveAdjust(id) {
+  const q = Math.floor(num(val('m-q'))); if (q <= 0) return toast('Enter a quantity');
+  const [sign, reason] = val('m-r').split('|');
+  closeModal();
+  commit([{ sheet: 'Ledger', mode: 'append', rows: [{ id: uid('L'), ts: new Date().toISOString(), date: val('m-d') || today(), type: 'adjust', ref: uid('J'), itemId: id, qty: sign === '-' ? -q : q, note: reason + (val('m-n') ? ' · ' + val('m-n') : ''), role: ROLE }] }]);
+  toast('Adjustment saved');
+}
+function saveItemSettings(id) {
+  const i = D.byId[id];
+  closeModal();
+  commit([{ sheet: 'Items', mode: 'upsert', rows: [{ ...i, name: val('m-name') || i.name, reorderPoint: num(val('m-rp')), leadDays: num(val('m-ld')), unitCost: val('m-c'), supplier: val('m-s'), fillG: document.getElementById('m-fg') ? num(val('m-fg')) : (i.fillG || '') }] }]);
+  toast('Settings saved');
+}
+function openStockTake() {
+  const list = D.items.filter(i => i.kind === SMODE);
+  openModal(`Stock take: ${SMODE === 'pack' ? 'packaging' : 'finished goods'}`, `<p class="small muted" style="margin-bottom:12px">Type what you physically count. Leave blank to skip an item. Only the differences are saved. Use this for your opening count too.</p>
+  <div class="list">${list.map(i => `<div class="row"><div class="grow"><div class="t">${esc(i.name)}</div><div class="s">system says ${fmt(stk(i.id))}</div></div><input class="i" style="width:90px;text-align:center" inputmode="numeric" data-st="${i.id}" placeholder="count"></div>`).join('')}</div>
+  <div class="actions"><button class="btn solid full" onclick="saveStockTake()">Save stock take</button></div>`);
+}
+function saveStockTake() {
+  const ref = uid('T'), ts = new Date().toISOString(), rows = [];
+  document.querySelectorAll('[data-st]').forEach(el => {
+    if (el.value === '') return; const id = el.dataset.st, diff = Math.floor(num(el.value)) - stk(id);
+    if (diff) rows.push({ id: uid('L'), ts, date: today(), type: 'stocktake', ref, itemId: id, qty: diff, note: 'Counted ' + el.value, role: ROLE });
+  });
+  closeModal(); if (!rows.length) return toast('No differences to save');
+  commit([{ sheet: 'Ledger', mode: 'append', rows }]); toast(`${rows.length} item(s) corrected`);
+}
+
+/* =========================================================
+   MANAGER hub (tiles)
+   ========================================================= */
+let MG = null, OPEN = new Set(), REPSEL = new Set(['money', 'sales', 'units', 'channels', 'production', 'packaging', 'forecast']);
+let RP = { preset: 'month', from: today().slice(0, 8) + '01', to: today() };
+const PL = { p: 'E', c: { REG: 0, DIS: 0, REF: 0, SAM: 0 } };
+const tog = (k, o) => { o ? OPEN.add(k) : OPEN.delete(k); };
+const det = (k, title, body) => `<details class="det" ${OPEN.has(k) ? 'open' : ''} ontoggle="tog('${k}',this.open)"><summary>${title}</summary><div class="det-b">${body}</div></details>`;
+function setPreset(k) {
+  const t = today(), d = new Date(), dow = (d.getDay() + 6) % 7;
+  RP.preset = k; RP.to = t;
+  RP.from = { week: daysAgo(dow), month: t.slice(0, 8) + '01', d30: daysAgo(29), all: '2000-01-01' }[k] || RP.from;
+  render();
+}
+function periodBar() {
+  const presets = [['week', 'This week'], ['month', 'This month'], ['d30', 'Last 30 days'], ['all', 'All time']];
+  return `<div class="pills noprint">${presets.map(([k, l]) => `<button class="${RP.preset === k ? 'on' : ''}" onclick="setPreset('${k}')">${l}</button>`).join('')}</div>
+  <div class="two noprint" style="margin-top:8px"><input class="i" type="date" value="${RP.from}" onchange="RP.from=this.value;RP.preset='';render()"><input class="i" type="date" value="${RP.to}" onchange="RP.to=this.value;RP.preset='';render()"></div>
+  <p class="small muted" style="margin-top:10px">${RP.preset === 'all' ? 'All time' : nice(RP.from) + ' to ' + nice(RP.to)}</p>`;
+}
+const backBtn = () => `<button class="back noprint" onclick="MG=null;render();window.scrollTo(0,0)"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Manager</button>`;
+function tool(title, body, opts) {
+  return `${backBtn()}<div class="hdr-row"><h2>${title}</h2>${opts && opts.pdf ? `<button class="btn sm noprint" onclick="savePdf()">${I.print} Save PDF</button>` : ''}</div>${opts && opts.period ? periodBar() : ''}${body}`;
+}
+const TILES = [
+  ['money', 'Money', '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg>'],
+  ['sales', 'Sales', I.chart],
+  ['production', 'Production', I.flask],
+  ['packaging', 'Packaging used', I.box],
+  ['forecast', 'Forecast', '<svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>'],
+  ['planner', 'Batch planner', '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>'],
+  ['report', 'Generate report', I.print]
+];
+function scrManager() {
+  if (MG) return ({ money: scrMoney, sales: scrSales, production: scrProduction, packaging: scrPackaging, forecast: scrForecast, planner: scrPlanner, report: scrReport, print: scrPrint }[MG] || (() => ''))();
+  const m = today().slice(0, 8) + '01', t = today();
+  const mc = moneyCalc(m, t);
+  const nb = activeBatches().filter(b => b.date >= m).length;
+  const first = D.items.filter(i => i.kind === 'pack').map(i => ({ i, st: status(i) })).filter(x => x.st.runway !== Infinity).sort((a, b) => a.st.runway - b.st.runway)[0];
+  const sub = {
+    money: `Take home this month <b>${ghs(mc.takeHome)}</b>`,
+    sales: `${mc.orders} order${mc.orders === 1 ? '' : 's'} this month`,
+    production: `${nb} batch${nb === 1 ? '' : 'es'} this month`,
+    packaging: 'What each period used up',
+    forecast: first ? `First to run out: ${esc(first.i.name)}` : 'Stock life at current pace',
+    planner: 'Batch size and packaging needed',
+    report: 'Pick sections, save as PDF'
+  };
+  return `<h2>Manager</h2><div class="tiles">${TILES.map(([k, l, ic]) => `<button class="tile ${k === 'money' ? 'hi' : ''}" onclick="MG='${k}';render();window.scrollTo(0,0)"><span class="ti">${ic}</span><span class="tt">${l}</span><span class="ts">${sub[k]}</span></button>`).join('')}</div>`;
+}
+
+/* ---------- shared sections ---------- */
+function parseLines(o) { try { return typeof o.lines === 'string' ? JSON.parse(o.lines || '{}') : (o.lines || {}); } catch (e) { return {}; } }
+function secSales(from, to) {
+  const mc = moneyCalc(from, to), sold = soldBySku(from, to);
+  const units = unitsIn(sold, k => !k.endsWith('-SAM'));
+  return `<div class="kpis"><div class="kpi hi"><span>Revenue</span><b>${ghs(mc.revenue)}</b></div><div class="kpi"><span>Orders</span><b>${fmt(mc.orders)}</b></div><div class="kpi"><span>Average order</span><b>${mc.orders ? ghs(mc.revenue / mc.orders) : 'GHS 0'}</b></div><div class="kpi"><span>Units sold</span><b>${fmt(units)}</b></div></div>`;
+}
+function secUnits(from, to) {
+  const sold = soldBySku(from, to), samples = unitsIn(sold, k => k.endsWith('-SAM'));
+  return `<div class="tw"><table class="t"><tr><th>Product</th>${SIZES.map(([, l]) => `<th class="r">${l === 'Sample' ? 'Samples' : l}</th>`).join('')}</tr>
+  ${PIDS.map(p => `<tr><td><span class="dot" style="--c:${P(p).color};display:inline-block;margin-right:8px"></span>${P(p).name}</td>${SIZES.map(([k]) => `<td class="r">${fmt(sold[`FG-${p}-${k}`] || 0)}</td>`).join('')}</tr>`).join('')}
+  <tr><td>Discovery Gift Sets</td><td class="r">${fmt(sold['FG-DGS'] || 0)}</td><td colspan="3"></td></tr><tr><td>Face care tissue</td><td class="r">${fmt(sold['FG-TIS'] || 0)}</td><td colspan="3"></td></tr></table></div>
+  <p class="small muted" style="margin-top:6px">Sets are counted in their parts: a Daily Skin Reset set adds one regular of each product and one tissue. ${fmt(samples)} free samples went out with orders.</p>`;
+}
+function secChannels(from, to) {
+  const ch = {}; activeOrders().filter(o => o.date >= from && o.date <= to).forEach(o => { const c = ch[o.channel] = ch[o.channel] || { n: 0, v: 0 }; c.n++; c.v += num(o.value); });
+  return `<div class="tw"><table class="t"><tr><th>Channel</th><th class="r">Orders</th><th class="r">Revenue</th></tr>${Object.keys(ch).length ? Object.entries(ch).sort((a, b) => b[1].v - a[1].v).map(([c, x]) => `<tr><td>${esc(c)}</td><td class="r">${x.n}</td><td class="r">${ghs(x.v)}</td></tr>`).join('') : '<tr><td colspan="3" class="muted">No orders in this period</td></tr>'}</table></div>`;
+}
+function secProduction(from, to) {
+  const bats = activeBatches().filter(b => b.date >= from && b.date <= to).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const tot = k => bats.reduce((a, b) => a + num(b[k]), 0);
+  return `<div class="tw"><table class="t"><tr><th>Date</th><th>Batch</th><th class="r">Reg</th><th class="r">Disc</th><th class="r">Refill</th><th class="r">Sample</th><th class="r">Size g</th><th class="r">Waste g</th></tr>
+  ${bats.length ? bats.map(b => `<tr><td>${nice(b.date)}</td><td><span class="dot" style="--c:${P(b.product).color};display:inline-block;margin-right:6px"></span>${esc(b.batchCode)}</td><td class="r">${fmt(b.regular)}</td><td class="r">${fmt(b.discovery)}</td><td class="r">${fmt(b.refill)}</td><td class="r">${fmt(b.sample)}</td><td class="r">${b.batchG ? fmt(b.batchG) : ''}</td><td class="r">${b.wastageG ? fmt(b.wastageG) : ''}</td></tr>`).join('') +
+    `<tr style="font-weight:800"><td colspan="2">Total</td><td class="r">${fmt(tot('regular'))}</td><td class="r">${fmt(tot('discovery'))}</td><td class="r">${fmt(tot('refill'))}</td><td class="r">${fmt(tot('sample'))}</td><td class="r">${fmt(tot('batchG'))}</td><td class="r">${fmt(tot('wastageG'))}</td></tr>` : '<tr><td colspan="8" class="muted">No batches in this period</td></tr>'}</table></div>`;
+}
+function secPackaging(from, to) {
+  const used = {}, lost = {};
+  S.Ledger.forEach(r => { const q = num(r.qty), ref = String(r.ref);
+    if (q >= 0 || r.date < from || r.date > to || D.reversed.has(ref) || ref.startsWith('REV:') || !String(r.itemId).match(/^(PK|LB|BX|OP)-/)) return;
+    if (['batch', 'order', 'assembly', 'use'].includes(r.type)) used[r.itemId] = (used[r.itemId] || 0) - q; else if (r.type === 'adjust') lost[r.itemId] = (lost[r.itemId] || 0) - q; });
+  const ids = D.items.filter(i => i.kind === 'pack' && (used[i.id] || lost[i.id])).map(i => i.id);
+  return `<div class="tw"><table class="t"><tr><th>Item</th><th class="r">Used</th><th class="r">Lost</th><th class="r">In stock</th></tr>
+  ${ids.length ? ids.map(id => `<tr><td>${esc(nm(id))}</td><td class="r">${fmt(used[id] || 0)}</td><td class="r">${lost[id] ? fmt(lost[id]) : ''}</td><td class="r">${fmt(stk(id))}</td></tr>`).join('') : '<tr><td colspan="4" class="muted">No packaging used in this period</td></tr>'}</table></div>`;
+}
+function secForecast() {
+  const s30 = soldBySku(daysAgo(29), today());
+  const fg = D.items.filter(i => i.kind === 'fg' && !i.id.endsWith('-SAM'));
+  const pk = D.items.filter(i => i.kind === 'pack').map(i => ({ i, st: status(i) })).filter(x => x.st.runway !== Infinity).sort((a, b) => a.st.runway - b.st.runway).slice(0, 10);
+  return `<p class="small muted" style="margin-bottom:8px">Based on the last 30 days.</p>
+  <div class="tw"><table class="t"><tr><th>Finished good</th><th class="r">In stock</th><th class="r">Sold per week</th><th class="r">Lasts</th></tr>
+  ${fg.map(i => { const rate = (s30[i.id] || 0) / 30, s = stk(i.id); return `<tr><td>${esc(i.name)}</td><td class="r">${fmt(s)}</td><td class="r">${(rate * 7).toFixed(1)}</td><td class="r ${rate && s / rate < 14 ? 'short' : ''}">${rate ? fmt(s / rate) + ' days' : '·'}</td></tr>`; }).join('')}</table></div>
+  <h3>Packaging that runs out first</h3><div class="tw"><table class="t"><tr><th>Item</th><th class="r">In stock</th><th class="r">Lasts</th><th class="r">Lead time</th></tr>
+  ${pk.length ? pk.map(({ i, st }) => `<tr><td>${esc(i.name)}</td><td class="r">${fmt(st.s)}</td><td class="r ${st.lvl === 'low' ? 'short' : ''}">${fmt(st.runway)} days</td><td class="r">${fmt(i.leadDays)} days</td></tr>`).join('') : '<tr><td colspan="4" class="muted">No packaging used in the last 30 days</td></tr>'}</table></div>`;
+}
+
+/* ---------- tools ---------- */
+function scrSales() { const { from, to } = RP; return tool('Sales', `<h3>Summary</h3>${secSales(from, to)}<h3>Units sold by product</h3>${secUnits(from, to)}<h3>Channels</h3>${secChannels(from, to)}`, { period: true, pdf: true }); }
+function scrProduction() { return tool('Production', `<h3>Batches</h3>${secProduction(RP.from, RP.to)}`, { period: true, pdf: true }); }
+function scrPackaging() { return tool('Packaging used', `<h3>Used and lost</h3>${secPackaging(RP.from, RP.to)}`, { period: true, pdf: true }); }
+function scrForecast() { return tool('Forecast', secForecast(), { pdf: true }); }
+function scrPlanner() {
+  AFTER.push(planPreview);
+  return tool('Batch planner', `<div class="card">
+  <div class="pills">${PIDS.map(p => `<button style="--pc:${P(p).color}" class="${PL.p === p ? 'on' : ''}" onclick="PL.p='${p}';render()">${P(p).name}</button>`).join('')}</div>
+  <label class="f">Units you want to fill</label>
+  <div class="steps">${SIZES.map(([k, l]) => `<div class="stp ${PL.c[k] ? 'on' : ''}" id="st-p-${k}"><div class="lbl">${l}</div>${ctr('plan', k, PL.c[k])}</div>`).join('')}</div>
+  <div class="prev" id="plan"></div></div>`);
+}
+function planPreview() {
+  const el = document.getElementById('plan'); if (!el) return;
+  const a = {}; SIZES.forEach(([k]) => { if (num(PL.c[k])) a[`FG-${PL.p}-${k}`] = num(PL.c[k]); });
+  if (!Object.keys(a).length) { el.innerHTML = '<p class="small muted">Enter target units to see your estimated batch size, the packaging you need and what to order.</p>'; return; }
+  const need = skuNeeds(a), short = Object.entries(need).filter(([id, q]) => stk(id) < q);
+  const fills = Object.entries(a).map(([sku, n]) => { const f = num(D.byId[sku] && D.byId[sku].fillG) || FILL_G[PL.p][sku.slice(-3)]; return { sku, n, f, g: n * f }; });
+  const fillTotal = fills.reduce((s, x) => s + x.g, 0), batch = fillTotal / (CONFIG.yieldPct / 100);
+  el.innerHTML = `<div class="card" style="border-color:${P(PL.p).color};margin-bottom:12px"><div class="small muted" style="font-weight:700">Estimated batch size</div><div style="font-size:28px;font-weight:800;color:${P(PL.p).color}">${fmt(batch)} g</div>
+    <div class="small muted">${fills.map(x => `${fmt(x.n)} × ${fmt(x.f)} g ${esc(nm(x.sku).split(' ').slice(1).join(' ').toLowerCase())}`).join(' + ')} = ${fmt(fillTotal)} g filled, plus ${100 - CONFIG.yieldPct}% for waste and loss (${CONFIG.yieldPct}% yield)</div></div>` +
+    needTable(need, null, 'Needed', true) + (short.length ? `<div class="card" style="margin-top:10px;border-color:var(--low)"><b style="color:var(--low)">Order before this batch</b><div class="small" style="margin-top:6px">${short.map(([id, q]) => `${fmt(q - stk(id))} × ${esc(nm(id))}${num(D.byId[id] && D.byId[id].leadDays) ? ` (${fmt(D.byId[id].leadDays)} day lead time)` : ''}`).join('<br>')}</div></div>` : `<p class="small" style="color:var(--ok);font-weight:800;margin-top:8px">You have all the packaging for this batch.</p>`);
+}
+
+/* =========================================================
+   MONEY
+   ========================================================= */
+const setting = (k, d) => { const r = S.Settings.find(x => x.id === k); return r && r.value !== '' ? r.value : d; };
+const priceOf = id => num((S.Prices.find(p => p.id === id) || {}).price);
+function fgCost(id) {
+  const it = D.byId[id]; let c = num(it && it.unitCost);
+  if (!c && id === 'FG-DGS') c = ['FG-E-DIS', 'FG-O-DIS', 'FG-S-DIS', 'BX-DIS'].reduce((a, x) => a + num(D.byId[x] && D.byId[x].unitCost), 0);
+  return c;
+}
+const sellCost = s => Object.entries(s.uses).reduce((a, [id, q]) => a + fgCost(id) * q, 0);
+const costComplete = s => Object.keys(s.uses).every(id => fgCost(id) > 0);
+const SELL = id => SELLABLES.find(s => s.id === id);
+const PER_YEAR = { monthly: 12, quarterly: 4, yearly: 1 };
+function moneyCalc(from, to) {
+  const feePct = num(setting('feePct', 1.8)), fee = feePct / 100;
+  const per = {}; let revenue = 0, samplesCost = 0, orders = 0, firstDate = to;
+  activeOrders().filter(o => o.date >= from && o.date <= to).forEach(o => {
+    orders++; if (o.date < firstDate) firstDate = o.date;
+    const lines = parseLines(o), paid = Object.entries(lines).filter(([id]) => !id.endsWith('-SAM') && SELL(id));
+    const listTotal = paid.reduce((a, [id, q]) => a + priceOf(id) * q, 0), val = num(o.value) || listTotal;
+    revenue += val;
+    paid.forEach(([id, q]) => { const r = per[id] = per[id] || { units: 0, rev: 0 }; r.units += q; r.rev += listTotal ? val * priceOf(id) * q / listTotal : val / paid.length; });
+    Object.entries(lines).filter(([id]) => id.endsWith('-SAM') && SELL(id)).forEach(([id, q]) => samplesCost += sellCost(SELL(id)) * q);
+  });
+  let cogs = 0; Object.entries(per).forEach(([id, r]) => cogs += sellCost(SELL(id)) * r.units);
+  let orderPack = 0;
+  S.Ledger.forEach(r => { const q = num(r.qty), ref = String(r.ref); if (r.type === 'order' && q < 0 && r.date >= from && r.date <= to && !D.reversed.has(ref) && String(r.itemId).startsWith('OP-')) orderPack += -q * num(D.byId[r.itemId] && D.byId[r.itemId].unitCost); });
+  const start = from < '2001-01-01' ? (S.Ledger.reduce((m, r) => r.date && r.date < m ? r.date : m, to)) : from;
+  const days = Math.max(1, Math.round((new Date(to + 'T12:00:00') - new Date(start + 'T12:00:00')) / 864e5) + 1);
+  const exps = S.Expenses.filter(e => e.active !== 'no');
+  const running = exps.filter(e => PER_YEAR[e.frequency]).reduce((a, e) => a + num(e.amount) * PER_YEAR[e.frequency] / 365 * days, 0);
+  const oneoff = exps.filter(e => e.frequency === 'once' && e.date >= from && e.date <= to).reduce((a, e) => a + num(e.amount), 0);
+  const fees = revenue * fee;
+  const overhead = running + oneoff + orderPack + samplesCost;
+  const takeHome = revenue - cogs - fees - overhead;
+  return { revenue, cogs, samplesCost, orderPack, fees, feePct, running, oneoff, takeHome, per, orders, overhead, days };
+}
+function scrMoney() {
+  const { from, to } = RP, mc = moneyCalc(from, to), fee = mc.feePct / 100;
+  const rows = SELLABLES.filter(s => !s.id.endsWith('-SAM'));
+  const anyCost = rows.some(s => sellCost(s) > 0);
+  const table = `<div class="tw"><table class="t"><tr><th>Item</th><th class="r">Cost</th><th class="r">Sells for</th><th class="r">Making</th><th class="r">Take home</th></tr>
+  ${rows.map(s => { const c = costComplete(s) ? sellCost(s) : 0, p = priceOf(s.id), r = mc.per[s.id];
+    const th = c && r && r.units && mc.revenue ? p - c - p * fee - (mc.overhead * (r.rev / mc.revenue)) / r.units : null;
+    return `<tr><td>${s.p ? `<span class="dot" style="--c:${P(s.p).color};display:inline-block;margin-right:8px"></span>` : ''}${esc(s.label)}</td><td class="r">${c ? fmt2(c) : '·'}</td><td class="r">${p ? fmt2(p) : '·'}</td><td class="r" style="font-weight:800;color:${p - c < 0 ? 'var(--low)' : 'var(--ok)'}">${p && c ? fmt2(p - c) : '·'}</td><td class="r" style="font-weight:800">${th === null ? '·' : fmt2(th)}</td></tr>`; }).join('')}</table></div>
+  <p class="small muted" style="margin-top:6px">GHS per unit. Making is selling price minus cost price. Take home also takes off the ${mc.feePct}% payment fee and each item's share of running costs, based on what sold in this period.${anyCost ? '' : ' Add your cost prices below to fill this in.'}</p>`;
+
+  const breakdown = `<div class="tw"><table class="t">
+    <tr><td>Revenue</td><td class="r">${ghs(mc.revenue)}</td></tr>
+    <tr><td>Cost of products sold</td><td class="r">${neg(mc.cogs)}</td></tr>
+    <tr><td>Free samples given</td><td class="r">${neg(mc.samplesCost)}</td></tr>
+    <tr><td>Order packaging</td><td class="r">${neg(mc.orderPack)}</td></tr>
+    <tr><td>Payment fee (${mc.feePct}%)</td><td class="r">${neg(mc.fees)}</td></tr>
+    <tr><td>Running costs (${mc.days} days)</td><td class="r">${neg(mc.running)}</td></tr>
+    <tr><td>One off expenses</td><td class="r">${neg(mc.oneoff)}</td></tr>
+    <tr style="font-weight:800"><td>Take home</td><td class="r">${ghs(mc.takeHome)}</td></tr></table></div>`;
+
+  const priceEdit = `<div class="tw"><table class="t"><tr><th>Item</th><th class="r">Price (GHS)</th></tr>${rows.map(s => `<tr><td>${esc(s.label)}</td><td class="r"><input class="i mini" inputmode="decimal" data-price="${s.id}" value="${priceOf(s.id) || ''}"></td></tr>`).join('')}</table></div>
+    <div class="actions"><button class="btn solid full" onclick="savePrices()">Save prices</button></div>`;
+  const costIds = [...PIDS.flatMap(p => ['REG', 'REF', 'DIS', 'SAM'].map(k => `FG-${p}-${k}`)), 'FG-DGS', 'FG-TIS'];
+  const costEdit = `<p class="small muted" style="margin-bottom:8px">Your fixed cost price per unit, everything in. Sets add up their parts by themselves. Leave the gift set blank to add up its 3 discovery bottles and box.</p>
+    <div class="tw"><table class="t"><tr><th>Item</th><th class="r">Cost (GHS)</th></tr>${costIds.map(id => `<tr><td>${esc(nm(id))}</td><td class="r"><input class="i mini" inputmode="decimal" data-cost="${id}" value="${num(D.byId[id] && D.byId[id].unitCost) || ''}"></td></tr>`).join('')}</table></div>
+    <p class="small muted" style="margin-top:8px">For order packaging costs (mailers, ARC labels, cards, stickers), set the unit cost on each item under Stock.</p>
+    <div class="actions"><button class="btn solid full" onclick="saveCosts()">Save cost prices</button></div>`;
+  const rec = S.Expenses.filter(e => e.active !== 'no' && e.frequency !== 'once');
+  const runEdit = `<div class="list">${rec.map(e => `<div class="row" style="flex-wrap:wrap"><input class="i" style="flex:2;min-width:130px" data-en="${e.id}" value="${esc(e.name)}"><input class="i mini" style="flex:1" inputmode="decimal" data-ea="${e.id}" value="${esc(e.amount)}" placeholder="GHS"><select class="i" style="flex:1;min-width:110px" data-ef="${e.id}">${['monthly', 'quarterly', 'yearly'].map(f => `<option ${e.frequency === f ? 'selected' : ''}>${f}</option>`).join('')}</select><button class="icon-btn" style="color:var(--low)" onclick="removeExp('${e.id}')">${I.x}</button></div>`).join('')}</div>
+    <div class="actions"><button class="btn" onclick="addRunning()">Add a cost</button><button class="btn solid" style="flex:1" onclick="saveRunning()">Save</button></div>
+    <p class="small muted" style="margin-top:8px">Spread evenly across days. Monthly ${ghs(rec.reduce((a, e) => a + num(e.amount) * (PER_YEAR[e.frequency] || 0) / 12, 0))} on average.</p>`;
+  const once = S.Expenses.filter(e => e.active !== 'no' && e.frequency === 'once').sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const onceEdit = `<div class="list">${once.length ? once.map(e => `<div class="row"><div class="grow"><div class="t">${esc(e.name)}</div><div class="s">${nice(e.date)}</div></div><div class="n" style="font-size:14px">${ghs(e.amount)}</div><button class="icon-btn" style="color:var(--low)" onclick="removeExp('${e.id}')">${I.x}</button></div>`).join('') : '<div class="empty">No one off expenses yet.</div>'}</div>
+    <div class="two" style="margin-top:10px"><input class="i" id="x-n" placeholder="What for, e.g. influencer"><input class="i" id="x-a" inputmode="decimal" placeholder="GHS"></div>
+    <div class="two" style="margin-top:8px"><input class="i" id="x-d" type="date" value="${today()}"><button class="btn solid" onclick="addOnce()">Add</button></div>`;
+  const feeEdit = `<div class="two"><input class="i" id="f-p" inputmode="decimal" value="${mc.feePct}"><button class="btn solid" onclick="saveFee()">Save</button></div><p class="small muted" style="margin-top:6px">Percentage of each sale that the payment gateway takes. Asēra pays it.</p>`;
+
+  return tool('Money', `<div class="money-hero"><span>Take home</span><b class="${mc.takeHome < 0 ? 'neg' : ''}">${ghs(mc.takeHome)}</b><small>from ${ghs(mc.revenue)} in sales · ${mc.orders} order${mc.orders === 1 ? '' : 's'}</small></div>
+  <h3>Per item</h3>${table}
+  <div style="margin-top:18px" class="noprint">
+  ${det('m-how', 'How the take home is worked out', breakdown)}
+  ${det('m-price', 'Selling prices', priceEdit)}
+  ${det('m-cost', 'Cost prices', costEdit)}
+  ${det('m-run', 'Running costs', runEdit)}
+  ${det('m-once', 'One off expenses', onceEdit)}
+  ${det('m-fee', `Payment fee · ${mc.feePct}%`, feeEdit)}
+  </div>`, { period: true, pdf: true });
+}
+const fmt2 = n => num(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const neg = n => n ? '− ' + ghs(n) : ghs(0);
+function savePrices() {
+  const rows = [...document.querySelectorAll('[data-price]')].map(el => ({ id: el.dataset.price, label: SELL(el.dataset.price).label, price: num(el.value) || '' }));
+  commit([{ sheet: 'Prices', mode: 'upsert', rows }]); toast('Prices saved');
+}
+function saveCosts() {
+  const rows = [...document.querySelectorAll('[data-cost]')].map(el => ({ ...D.byId[el.dataset.cost], unitCost: el.value === '' ? '' : num(el.value) }));
+  commit([{ sheet: 'Items', mode: 'upsert', rows }]); toast('Cost prices saved');
+}
+function runningRows() {
+  return S.Expenses.filter(e => e.active !== 'no' && e.frequency !== 'once').map(e => ({ ...e,
+    name: (document.querySelector(`[data-en="${e.id}"]`) || {}).value ?? e.name,
+    amount: num((document.querySelector(`[data-ea="${e.id}"]`) || {}).value ?? e.amount) || '',
+    frequency: (document.querySelector(`[data-ef="${e.id}"]`) || {}).value ?? e.frequency }));
+}
+function saveRunning() { commit([{ sheet: 'Expenses', mode: 'upsert', rows: runningRows() }]); toast('Running costs saved'); }
+function addRunning() { const rows = runningRows(); rows.push({ id: uid('E'), name: 'New cost', amount: '', frequency: 'monthly', date: '', active: 'yes', note: '' }); OPEN.add('m-run'); commit([{ sheet: 'Expenses', mode: 'upsert', rows }]); }
+function addOnce() {
+  const n = val('x-n').trim(), a = num(val('x-a')); if (!n || !a) return toast('Enter what it was for and the amount');
+  OPEN.add('m-once'); commit([{ sheet: 'Expenses', mode: 'upsert', rows: [{ id: uid('E'), name: n, amount: a, frequency: 'once', date: val('x-d') || today(), active: 'yes', note: '' }] }]); toast('Expense added');
+}
+function removeExp(id) { if (!confirm('Remove this cost?')) return; const e = S.Expenses.find(x => x.id === id); commit([{ sheet: 'Expenses', mode: 'upsert', rows: [{ ...e, active: 'no' }] }]); }
+function saveFee() { commit([{ sheet: 'Settings', mode: 'upsert', rows: [{ id: 'feePct', value: num(val('f-p')) }] }]); toast('Payment fee saved'); }
+function seedMoney() {
+  const pr = { 'E-REG': 175, 'O-REG': 195, 'S-REG': 190, 'E-REF': 145, 'O-REF': 165, 'S-REF': 165, 'SET-REG': 540, 'SET-REF': 450, DGS: 250, TIS: 50 };
+  const ops = [{ sheet: 'Prices', mode: 'upsert', rows: SELLABLES.filter(s => !s.id.endsWith('-SAM')).map(s => ({ id: s.id, label: s.label, price: pr[s.id] || '' })) }];
+  if (!S.Expenses.length) ops.push({ sheet: 'Expenses', mode: 'upsert', rows: [
+    ['Rent share', 'monthly', ''], ['Utilities', 'monthly', ''], ['Bareconnect', 'quarterly', ''], ['Zoho Mail', 'monthly', 0], ['Brevo', 'monthly', 0]
+  ].map(([name, frequency, amount]) => ({ id: uid('E'), name, amount, frequency, date: '', active: 'yes', note: '' })) });
+  if (!S.Settings.length) ops.push({ sheet: 'Settings', mode: 'upsert', rows: [{ id: 'feePct', value: 1.8 }] });
+  commit(ops);
+}
+
+/* =========================================================
+   REPORT generator
+   ========================================================= */
+const REPS = [['money', 'Money'], ['sales', 'Sales summary'], ['units', 'Units sold by product'], ['channels', 'Channels'], ['production', 'Production'], ['packaging', 'Packaging used'], ['forecast', 'Forecast']];
+function scrReport() {
+  return tool('Generate report', `<label class="f">Include</label><div class="list">${REPS.map(([k, l]) => `<label class="row" style="cursor:pointer"><input type="checkbox" ${REPSEL.has(k) ? 'checked' : ''} onchange="this.checked?REPSEL.add('${k}'):REPSEL.delete('${k}')" style="width:20px;height:20px;accent-color:var(--olive)"><div class="grow t">${l}</div></label>`).join('')}</div>
+  <div class="actions"><button class="btn solid full" onclick="if(!REPSEL.size)return toast('Pick at least one section');MG='print';render();window.scrollTo(0,0)">Build report</button></div>`, { period: true });
+}
+function scrPrint() {
+  const { from, to } = RP, mc = moneyCalc(from, to);
+  const sec = {
+    money: () => `<div class="money-hero"><span>Take home</span><b>${ghs(mc.takeHome)}</b><small>from ${ghs(mc.revenue)} in sales</small></div>`,
+    sales: () => secSales(from, to), units: () => secUnits(from, to), channels: () => secChannels(from, to),
+    production: () => secProduction(from, to), packaging: () => secPackaging(from, to), forecast: () => secForecast()
+  };
+  return `<button class="back noprint" onclick="MG='report';render()"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Change report</button>
+  <div class="rep-head"><img src="${LOGO}" alt="asēra"><div><b>Asēra report</b><span>${RP.preset === 'all' ? 'All time' : nice(from) + ' to ' + nice(to)} · made ${nice(today())}</span></div></div>
+  <div class="actions noprint" style="margin-top:0;margin-bottom:6px"><button class="btn solid full" onclick="savePdf()">${I.print} Save PDF</button></div>
+  ${REPS.filter(([k]) => REPSEL.has(k)).map(([k, l]) => `<h3>${l}</h3>${sec[k]()}`).join('')}`;
+}
+
+function savePdf() {
+  toast('Choose Save as PDF in the print screen');
+  setTimeout(() => { try { window.print(); } catch (e) { toast('Printing is not available here. Open the app from its link.'); } }, 600);
+}
+
+/* =========================================================
+   Settings
+   ========================================================= */
+function openSettings() {
+  openModal('Settings', `<label class="f" style="margin-top:0">Asēra Sheet connection (Apps Script web app URL)</label>
+  <input class="i" id="s-url" value="${esc(URL_)}" placeholder="https://script.google.com/macros/s/.../exec">
+  <p class="small muted" style="margin-top:6px">${URL_ ? `Connected. Last sync ${LAST ? new Date(LAST).toLocaleString('en-GB') : 'not yet'}. ${Q.length} change(s) waiting.` : 'Not connected. The app is in preview mode and keeps data on this device only.'}</p>
+  <div class="actions"><button class="btn solid full" onclick="saveUrl()">${URL_ ? 'Save and sync' : 'Connect'}</button>${URL_ ? '<button class="btn" onclick="flush();pull();closeModal();toast(\'Syncing\')">Sync now</button>' : ''}</div>
+  ${!URL_ && isMgr() ? `<div class="actions"><button class="btn danger full" onclick="resetPreview()">Clear preview data</button></div>` : ''}
+  <div class="actions"><button class="btn full" onclick="lockApp()">Lock app</button></div>
+  <p class="small muted" style="margin-top:14px">Signed in as ${isMgr() ? 'Manager' : 'Staff'}. Asēra OS v1.3.</p>`);
+}
+function saveUrl() {
+  const u = val('s-url').trim();
+  if (u && !/^https:\/\/script\.google(usercontent)?\.com\//.test(u)) return toast('That does not look like an Apps Script URL');
+  const switching = u && u !== URL_;
+  URL_ = u; LS.set('asera.url', u);
+  if (switching) { S = EMPTY(); Q = []; save(); }
+  closeModal(); render(); if (u) { toast('Connecting'); pull(); }
+}
+function lockApp() { ROLE = null; LS.set('asera.role', null); closeModal(); render(); }
+function resetPreview() { if (!confirm('Clear all preview data on this device?')) return; S = EMPTY(); Q = []; save(); seed(); seedMoney(); closeModal(); toast('Preview cleared'); }
+
+/* sample numbers for preview mode only */
+function demoFill() {
+  if (URL_) return;
+  const ts = () => new Date().toISOString(), L = [], B = [], O = [];
+  const push = (date, type, ref, itemId, qty, note) => L.push({ id: uid('L'), ts: ts(), date, type, ref, itemId, qty, note: note || 'sample', role: ROLE });
+  D.items.filter(i => i.kind === 'pack').forEach(i => push(daysAgo(25), 'restock', uid('R'), i.id, i.id.startsWith('OP-') ? 120 : i.group === 'Labels' ? (i.id.endsWith('SAM') ? 300 : 150) : i.id === 'PK-SACHET' ? 400 : 180));
+  push(daysAgo(25), 'restock', uid('R'), 'FG-TIS', 40);
+  const mk = (p, date, c) => { const id = uid('B'); const a = {}; SIZES.forEach(([k]) => { if (c[k]) a[`FG-${p}-${k}`] = c[k]; });
+    B.push({ id, ts: ts(), date, product: p, batchCode: P(p).code + date.slice(2).replace(/-/g, ''), batchG: 6000, regular: c.REG, discovery: c.DIS, refill: c.REF, sample: c.SAM, wastageG: 120, note: 'sample', role: ROLE });
+    Object.entries(a).forEach(([sku, n]) => { push(date, 'batch', id, sku, n); (D.recipe[sku] || []).forEach(r => push(date, 'batch', id, r.itemId, -r.qty * n)); }); };
+  mk('E', daysAgo(20), { REG: 30, DIS: 25, REF: 20, SAM: 60 }); mk('O', daysAgo(19), { REG: 28, DIS: 25, REF: 18, SAM: 60 }); mk('S', daysAgo(18), { REG: 26, DIS: 25, REF: 16, SAM: 60 });
+  const asm = uid('A'); push(daysAgo(17), 'assembly', asm, 'FG-DGS', 18); (D.recipe['FG-DGS'] || []).forEach(r => push(daysAgo(17), 'assembly', asm, r.itemId, -18 * r.qty));
+  const picks = [{ 'SET-REG': 1 }, { 'E-REG': 1, 'E-SAM': 1 }, { DGS: 1 }, { 'O-REG': 1, 'S-REG': 1 }, { 'SET-REF': 1 }, { 'S-REG': 2, 'O-SAM': 1 }, { DGS: 2 }, { 'SET-REG': 1, TIS: 1 }, { 'O-REF': 1, 'E-REF': 1 }, { 'S-REF': 1 }, { 'SET-REG': 1 }, { 'E-REG': 1, 'S-SAM': 1 }];
+  const vals = [560, 175, 250, 385, 460, 380, 500, 610, 310, 165, 560, 175];
+  picks.forEach((lines, n) => { const id = uid('O'), date = daysAgo(14 - n);
+    O.push({ id, ts: ts(), date, orderNo: String(1001 + n), channel: CONFIG.channels[n % 3], delivery: CONFIG.deliveries[n % 2], lines: JSON.stringify(lines), outer: n % 4 ? 'OP-MAILER' : 'OP-HANDLE', sticker: ['OP-ST-OLIVE', '', 'OP-ST-CREAM', 'OP-ST-TAPE'][n % 4], value: vals[n], note: 'sample', role: ROLE });
+    Object.entries(lines).forEach(([sid, q]) => Object.entries(SELLABLES.find(s => s.id === sid).uses).forEach(([id2, u]) => push(date, 'order', id, id2, -u * q)));
+    ['OP-ARC', 'OP-TY', n % 4 ? 'OP-MAILER' : 'OP-HANDLE', ['OP-ST-OLIVE', '', 'OP-ST-CREAM', 'OP-ST-TAPE'][n % 4]].filter(Boolean).forEach(id2 => push(date, 'order', id, id2, -1)); });
+  commit([{ sheet: 'Batches', mode: 'append', rows: B }, { sheet: 'Orders', mode: 'append', rows: O }, { sheet: 'Ledger', mode: 'append', rows: L }]);
+  toast('Sample numbers added');
+}
+
+/* =========================================================
+   Boot
+   ========================================================= */
+window.addEventListener('online', () => { render(); flush(); });
+window.addEventListener('offline', render);
+S = { ...EMPTY(), ...S };
+if (!S.Items.length && !URL_) seed(); else render();
+if (!URL_ && !S.Prices.length) seedMoney();
+if (URL_) { flush(); pull(); }
+setInterval(() => { if (URL_ && ROLE) flush().then(() => !BUSY && pull()); }, 120000);
+try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js'); } catch (e) {}
+</script>
+</body>
+</html>
