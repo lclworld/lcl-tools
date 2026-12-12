@@ -318,7 +318,8 @@ const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbzcB75p7zaBXhQwtYp1
 let URL_ = LS.get('asera.url', '') || DEFAULT_URL;
 let ROLE = LS.get('asera.role', null);
 let LAST = LS.get('asera.lastSync', '');
-let TAB = 'home', D = null, BUSY = false;
+let TAB = 'home', D = null, BUSY = false, ERR = '';
+const VERSION = '1.4';
 const save = () => { LS.set('asera.state', S); LS.set('asera.queue', Q); };
 const isMgr = () => ROLE === 'manager';
 
@@ -349,14 +350,15 @@ async function flush() {
     }
     BUSY = false;
     await pull();
-  } catch (e) { BUSY = false; render(); }
+  } catch (e) { BUSY = false; ERR = 'Saving to the Sheet failed: ' + (e.message || e); render(); }
 }
 async function pull() {
   if (!URL_ || !navigator.onLine) return;
   try {
     const res = await fetch(URL_ + (URL_.includes('?') ? '&' : '?') + 'action=all&t=' + Date.now());
     const j = await res.json();
-    if (!j.ok) throw new Error('bad');
+    if (!j.ok) throw new Error(j.error || 'the Sheet did not answer properly');
+    ERR = '';
     const fresh = EMPTY();
     Object.keys(fresh).forEach(k => fresh[k] = j[k] || []);
     S = fresh;
@@ -364,7 +366,7 @@ async function pull() {
     LAST = new Date().toISOString(); LS.set('asera.lastSync', LAST);
     save();
     if (!S.Items.length) seed(); else { applyPatches(); if (!S.Prices.length) seedMoney(); else render(); }
-  } catch (e) { render(); }
+  } catch (e) { ERR = 'Could not read the Sheet: ' + (e.message || e); render(); }
 }
 function seed() {
   const c = buildCatalog();
@@ -389,6 +391,16 @@ function applyPatches() {
   const OPENING = { key: 'OPEN0601', date: '2026-06-01', note: 'Opening purchase, June 2026', items: { 'PK-B150': 100, 'PK-PMP150': 50, 'PK-SPR150': 50, 'PK-CAP-L': 100, 'PK-B30': 90, 'PK-SPR30': 30, 'PK-PMP30': 60, 'PK-CAP30': 90, 'PK-B100': 50, 'PK-PMP100': 50 } };
   if (!S.Ledger.some(r => r.id === `L-${OPENING.key}-0`))
     ops.push({ sheet: 'Ledger', mode: 'append', rows: Object.entries(OPENING.items).map(([itemId, qty], i) => ({ id: `L-${OPENING.key}-${i}`, ts: OPENING.date + 'T08:00:00', date: OPENING.date, type: 'restock', ref: `R-${OPENING.key}-${i}`, itemId, qty, note: OPENING.note, role: 'manager' })) });
+  // labels: 200 of each arrived 15 Sep 2026
+  if (!S.Ledger.some(r => r.id === 'L-LBL0915-0')) {
+    const ids = PIDS.flatMap(p => SIZES.map(([k]) => `LB-${p}-${k}`));
+    ops.push({ sheet: 'Ledger', mode: 'append', rows: ids.map((itemId, i) => ({ id: `L-LBL0915-${i}`, ts: '2026-09-15T08:00:00', date: '2026-09-15', type: 'restock', ref: `R-LBL0915-${i}`, itemId, qty: 200, note: 'Label purchase, 200 each', role: 'manager' })) });
+  }
+  // FDA sample labels came from separate stock, so put back any that were deducted
+  PIDS.forEach(p => {
+    const ref = `U-HIST-FDA-${p}`, net = S.Ledger.filter(r => r.ref === ref && r.itemId === `LB-${p}-REG`).reduce((a, r) => a + num(r.qty), 0);
+    if (net < 0) ops.push({ sheet: 'Ledger', mode: 'append', rows: [{ id: `L-FDALBL-${p}`, ts: HISTORY.fda.date + 'T12:00:01', date: HISTORY.fda.date, type: 'use', ref, itemId: `LB-${p}-REG`, qty: -net, note: 'FDA labels were from separate stock', role: 'manager' }] });
+  });
   // retired items: no mailer pouch (only the bag with handle), no UVDTF stickers
   const retire = S.Items.filter(i => i.active !== 'no' && (i.id === 'OP-MAILER' || /uvdtf/i.test(i.name))).map(i => ({ ...i, active: 'no' }));
   if (retire.length) ops.push({ sheet: 'Items', mode: 'upsert', rows: retire });
@@ -415,7 +427,7 @@ function historyOps(recipes) {
     Object.entries(HISTORY.influencer).forEach(([k, n]) => row('adjust', `J-HIST-${p}-${k}`, `FG-${p}-${k}`, -n, 'Given away · influencer allocation'));
     const f = HISTORY.fda, note = `FDA samples, batch ${P(p).code}1000: ${f.REG} ${P(p).name} regular, no box`;
     B.push(fdaBatch(p));
-    recipes.filter(r => r.sku === `FG-${p}-REG` && !r.itemId.startsWith('BX-')).forEach(r =>
+    recipes.filter(r => r.sku === `FG-${p}-REG` && !r.itemId.startsWith('BX-') && !r.itemId.startsWith('LB-')).forEach(r =>
       L.push({ id: `L-HIST-${L.length}`, ts: f.date + 'T12:00:00', date: f.date, type: 'use', ref: `U-HIST-FDA-${p}`, itemId: r.itemId, qty: -f.REG * num(r.qty), note, role: 'manager' }));
   });
   HISTORY.counts.forEach((c, n) => Object.entries(c.items).forEach(([itemId, qty]) =>
@@ -497,6 +509,7 @@ function header() {
 function banner() {
   const st = syncState();
   if (st === 'demo') return `<div class="banner demo"><span>Preview mode. Data stays on this device until you connect the Asēra Sheet.</span><span>${!S.Ledger.length ? '<button onclick="demoFill()">Fill sample numbers</button> · ' : ''}<button onclick="openSettings()">Connect</button></span></div>`;
+  if (ERR && st !== 'off') return `<div class="banner off"><span>${esc(ERR)}. Your changes are kept on this device and will retry.</span><button onclick="openSettings()">Details</button></div>`;
   if (st === 'off') return `<div class="banner off"><span>You are offline. ${Q.length ? Q.length + ' change(s) will sync when you reconnect.' : 'Showing the last synced numbers.'}</span></div>`;
   if (st === 'pend') return `<div class="banner pend"><span>${Q.length} change(s) waiting to sync.</span><button onclick="flush()">Sync now</button></div>`;
   return '';
@@ -580,7 +593,7 @@ function evInfo(e) {
     return { t: `Assembled ${n} Discovery Gift Set${n === 1 ? '' : 's'}`, s: '', c: 'var(--brown)', rev }; }
   if (e.type === 'restock') { const r = e.rows[0]; return { t: `Restock: ${nm(r.itemId)}`, s: `+${fmt(r.qty)}${r.note ? ' · ' + esc(r.note) : ''}`, c: 'var(--ok)', rev }; }
   if (e.type === 'adjust') { const r = e.rows[0]; return { t: `Adjustment: ${nm(r.itemId)}`, s: `${num(r.qty) > 0 ? '+' : ''}${fmt(r.qty)} · ${esc(r.note || '')}`, c: 'var(--watch)', rev }; }
-  if (e.type === 'use') return { t: e.rows[0].note || 'Packaging used', s: e.rows.map(r => `${fmt(-num(r.qty))} ${nm(r.itemId)}`).join(', '), c: 'var(--brown)', rev };
+  if (e.type === 'use') { const m = {}; e.rows.forEach(r => m[r.itemId] = (m[r.itemId] || 0) - num(r.qty)); return { t: e.rows[0].note || 'Packaging used', s: Object.entries(m).filter(([, q]) => q).map(([id, q]) => `${fmt(q)} ${nm(id)}`).join(', '), c: 'var(--brown)', rev }; }
   if (e.type === 'stocktake') return { t: 'Stock take', s: `${e.rows.length} item(s) corrected`, c: 'var(--watch)', rev };
   if (e.type === 'reverse') return { t: 'Reversal', s: 'Undid an earlier entry', c: 'var(--low)', rev: false };
   return { t: e.type, s: '', c: '#999', rev };
@@ -1096,7 +1109,9 @@ function openSettings() {
   <div class="actions"><button class="btn solid full" onclick="saveUrl()">${URL_ ? 'Save and sync' : 'Connect'}</button>${URL_ ? '<button class="btn" onclick="flush();pull();closeModal();toast(\'Syncing\')">Sync now</button>' : ''}</div>
   ${!URL_ && isMgr() ? `<div class="actions"><button class="btn danger full" onclick="resetPreview()">Clear preview data</button></div>` : ''}
   <div class="actions"><button class="btn full" onclick="lockApp()">Lock app</button></div>
-  <p class="small muted" style="margin-top:14px">Signed in as ${isMgr() ? 'Manager' : 'Staff'}. Asēra OS v1.3.</p>`);
+  <p class="small muted" style="margin-top:14px">Signed in as ${isMgr() ? 'Manager' : 'Staff'}. Asēra OS v${VERSION}.</p>
+  ${URL_ ? `<div class="actions"><button class="btn full" onclick="reloadFromSheet()">Reload everything from the Sheet</button></div>` : ''}
+  ${ERR ? `<p class="small" style="color:var(--low);font-weight:700;margin-top:10px">Last problem: ${esc(ERR)}</p>` : ''}`);
 }
 function saveUrl() {
   const u = val('s-url').trim();
@@ -1106,6 +1121,7 @@ function saveUrl() {
   if (switching) { S = EMPTY(); Q = []; save(); }
   closeModal(); render(); if (u) { toast('Connecting'); pull(); }
 }
+function reloadFromSheet() { S = EMPTY(); save(); closeModal(); render(); toast('Reloading from the Sheet'); flush(); pull(); }
 function lockApp() { ROLE = null; LS.set('asera.role', null); closeModal(); render(); }
 function resetPreview() { if (!confirm('Clear all preview data on this device?')) return; S = EMPTY(); Q = []; save(); seed(); seedMoney(); closeModal(); toast('Preview cleared'); }
 
