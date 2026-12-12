@@ -307,6 +307,8 @@
   .count-pack-row:last-child { border-bottom: none; }
   .count-pack-add { display: flex; gap: 8px; margin-top: 6px; }
   .count-pack-add input { flex: 1; padding: 8px 10px; }
+  .count-pack-add button.count-none { border-color: var(--border); color: var(--brown); padding: 8px 10px; }
+  .count-none-btn { white-space: nowrap; }
   .count-pack-add button { flex: none; padding: 8px 16px; border-radius: 10px; border: 1.5px solid var(--orange); color: var(--orange); background: var(--white); font-weight: 700; cursor: pointer; font-family: 'Urbanist', sans-serif; }
   .count-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 0.7rem; background: var(--cream); border: 1px solid var(--border); border-radius: 12px; padding: 2px 4px 2px 9px; margin: 4px 4px 0 0; }
   .count-chip button { background: none; border: none; color: var(--brown); font-weight: 800; cursor: pointer; padding: 0 4px; }
@@ -819,7 +821,7 @@
           <input id="countGross" inputmode="decimal" placeholder="Container + contents">
           <div class="calc-result"><div class="big" id="countNet">—</div><div class="lbl">Actual content</div></div>
           <button class="btn primary" id="countSaveIng">Save weighing</button>
-          <button class="btn ghost" id="countNoneIng">None of this ingredient in stock (0 g)</button>
+          <button class="btn ghost" id="countNoneIng">Not in stock (counts as 0 g)</button>
           <div class="hint" id="countIngMsg"></div>
         </div>
         <h3 class="section-title" id="countInContainerTitle">Logged in this container</h3>
@@ -883,7 +885,7 @@
           <option value="spendMonthly">Monthly spend report</option>
         </optgroup>
         <optgroup label="Count Day">
-          <option value="countRecounts">Recounts and items not counted</option>
+          <option value="countRecounts">Recounts, not in stock and not counted</option>
         </optgroup>
         <optgroup label="Right now">
           <option value="inventory">Full Inventory Snapshot</option>
@@ -3781,6 +3783,14 @@ async function generateCountDayReport() {
       countNeedsRecount(r) ? "Waiting for recount" : "Recounted since, needs a decision", r.decision.by || "", when(r.decision.at), r.note || ""]),
     money: []
   }];
+  const none = rows.filter(r => countIsNotInStock(r) && !(r.decision && r.decision.decision === "recount"));
+  tables.push({
+    title: "Marked not in stock (" + none.length + ")", empty: "Nothing marked not in stock.",
+    headers: ["Code", "Item", "Unit", "On record (frozen)", "Marked by", "Result", "Decision"],
+    rows: none.map(r => [r.code, r.name, unit(r), qty(r, r.recorded), r.entries.map(e => e.by).filter(Boolean).join(", "),
+      r.status === "ok" ? "Tallies (nothing on record)" : "Discrepancy: stock on record", r.decision ? (r.decision.decision === "approved" ? "Approved" : r.decision.decision === "kept" ? "Record kept" : "") : "Waiting"]),
+    money: []
+  });
   if (!left.length) tables.push({ title: "Not counted (0)", empty: "Everything has been counted.", headers: [], rows: [], money: [] });
   byType(left).forEach(list => tables.push({
     title: "Not counted — " + (list[0].type === "Packaging" ? "Packaging" : "Ingredients") + " (" + list.length + ")",
@@ -3790,7 +3800,7 @@ async function generateCountDayReport() {
   }));
   const counted = rows.filter(r => r.status !== "uncounted").length;
   const started = v.session.startedAt ? new Date(v.session.startedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
-  const label = "Count Day " + started + " · " + counted + " of " + rows.length + " counted · " + asked.length + " recount" + (asked.length === 1 ? "" : "s") + " · " + left.length + " not counted";
+  const label = "Count Day " + started + " · " + counted + " of " + rows.length + " counted · " + asked.length + " recount" + (asked.length === 1 ? "" : "s") + " · " + none.length + " not in stock · " + left.length + " not counted";
   const report = { tables: tables };
   const title = "Count Day — Recounts and Not Counted";
   const html = reportTablesHtml(report);
@@ -5206,6 +5216,15 @@ function countDecisionLabel(d) {
   if (d.decision === "recount") return '<span class="pill flag">Recount requested</span><span class="ing-meta">' + who + '</span>';
   return "";
 }
+// "Not in stock": counted as 0 with that label (older entries say "None found").
+const COUNT_NONE = "Not in stock";
+function countIsNotInStock(row) {
+  return row.entries.length > 0 && row.entries.every(e => (parseFloat(e.qty) || 0) === 0 && (e.container === COUNT_NONE || e.container === "None found"));
+}
+function countMarkNotInStock(row) {
+  if (row.status !== "uncounted" && !countNeedsRecount(row)) return;
+  countAddEntry(row, { container: COUNT_NONE, qty: 0 });
+}
 // A recount request stays open until something is re-entered after it.
 function countNeedsRecount(row) {
   if (!row.decision || row.decision.decision !== "recount") return false;
@@ -5289,8 +5308,8 @@ function countSaveIngredient(none) {
     msg.textContent = "Pick the ingredient from the list first."; return;
   }
   if (none) {
-    if (!countAddEntry(ing, { container: "None found", qty: 0 })) return;
-    msg.textContent = "Saved: no " + ing.name + " in stock.";
+    if (!countAddEntry(ing, { container: COUNT_NONE, qty: 0 })) return;
+    msg.textContent = "Saved: " + ing.name + " not in stock.";
   } else {
     const c = countSelectedContainer();
     const gross = parseFloat(document.getElementById("countGross").value);
@@ -5330,7 +5349,7 @@ function countSafeFill(el, html) {
 
 function countEntryLine(e) {
   const qty = e.type === "Packaging" ? String(e.qty) : round2(e.qty).toFixed(2) + " g";
-  const how = e.gross !== null && e.gross !== undefined && e.gross !== "" ? " · scale " + round2(e.gross) + " g" : (e.container === "None found" ? " · none found" : "");
+  const how = e.gross !== null && e.gross !== undefined && e.gross !== "" ? " · scale " + round2(e.gross) + " g" : (e.container === "None found" || e.container === COUNT_NONE ? " · not in stock" : "");
   return '<div class="count-entry"><div><div class="ing-name">' + escapeHtml(e.name) + ' — ' + qty + '</div>' +
     '<div class="ing-meta">' + escapeHtml(e.by || "") + how + (e.pending ? " · waiting to send" : "") + '</div></div>' +
     '<button class="del" data-entry="' + escapeHtml(e.id) + '" aria-label="Remove entry">✕</button></div>';
@@ -5402,7 +5421,8 @@ function renderCountEmployee(v) {
   document.getElementById("countIngLeftTitle").textContent = "Ingredients still to count (" + left.length + ")";
   const leftShown = left.filter(r => !leftQ || r.name.toLowerCase().includes(leftQ) || r.code.toLowerCase().includes(leftQ));
   countSafeFill(document.getElementById("countIngLeft"), leftShown.length
-    ? leftShown.slice(0, 80).map(r => '<div class="ing-row" data-pick="' + escapeHtml(r.code) + '" style="cursor:pointer;"><div><div class="ing-name">' + escapeHtml(r.name) + '</div><div class="ing-meta">' + escapeHtml(r.code) + (countNeedsRecount(r) ? " · recount requested" : "") + '</div></div><span class="pill ing">Weigh</span></div>').join("") +
+    ? leftShown.slice(0, 80).map(r => '<div class="ing-row" data-pick="' + escapeHtml(r.code) + '" style="cursor:pointer;"><div><div class="ing-name">' + escapeHtml(r.name) + '</div><div class="ing-meta">' + escapeHtml(r.code) + (countNeedsRecount(r) ? " · recount requested" : "") + '</div></div>' +
+        '<div class="row-btns"><button type="button" class="icon-btn count-none-btn" data-none="' + escapeHtml(r.code) + '">Not in stock</button><span class="pill ing">Weigh</span></div></div>').join("") +
       (leftShown.length > 80 ? '<div class="hint">' + (leftShown.length - 80) + ' more — type above to narrow the list.</div>' : "")
     : '<div class="empty-state">' + (left.length ? "No matches." : "Every ingredient has been weighed. ✓") + '</div>');
 
@@ -5422,8 +5442,9 @@ function renderCountPackaging(packs) {
           '<div style="display:flex; justify-content:space-between; gap:8px; align-items:baseline;"><div><div class="ing-name">' + escapeHtml(r.name) + '</div><div class="ing-meta">' + escapeHtml(r.code) +
           (countNeedsRecount(r) ? " · recount requested" : "") + '</div></div>' +
           (r.status !== "uncounted" ? '<span class="qty">' + r.counted + '</span>' : "") + '</div>' +
-          (r.entries.length ? '<div>' + r.entries.map(e => '<span class="count-chip">' + e.qty + ' · ' + escapeHtml(e.by || "") + '<button data-entry="' + escapeHtml(e.id) + '" aria-label="Remove">✕</button></span>').join("") + '</div>' : "") +
-          '<div class="count-pack-add"><input inputmode="numeric" placeholder="How many?" aria-label="Count for ' + escapeHtml(r.name) + '"><button data-add="' + escapeHtml(r.code) + '">Add</button></div>' +
+          (r.entries.length ? '<div>' + r.entries.map(e => '<span class="count-chip">' + (e.container === COUNT_NONE || e.container === "None found" ? "Not in stock" : e.qty) + ' · ' + escapeHtml(e.by || "") + '<button data-entry="' + escapeHtml(e.id) + '" aria-label="Remove">✕</button></span>').join("") + '</div>' : "") +
+          '<div class="count-pack-add"><input inputmode="numeric" placeholder="How many?" aria-label="Count for ' + escapeHtml(r.name) + '"><button data-add="' + escapeHtml(r.code) + '">Add</button>' +
+          (r.status === "uncounted" || countNeedsRecount(r) ? '<button class="count-none" data-none="' + escapeHtml(r.code) + '">Not in stock</button>' : '') + '</div>' +
         '</div>').join("") +
       (list.length > 60 ? '<div class="hint">' + (list.length - 60) + ' more — search above to find the rest.</div>' : "")
     : '<div class="empty-state">' + (countPackFilter === "left" && !q ? "Every packaging item has been counted. ✓" : "No matches.") + '</div>');
@@ -5437,10 +5458,17 @@ function countItemCard(row, mode) {
   if (mode === "employee" && row.status === "flag") {
     html += '<label style="margin-top:4px;">Why is it different?</label><textarea data-note="' + escapeHtml(row.code) + '" class="' + (row.note.trim() ? "" : "needed") + '" placeholder="e.g. spillage, found an extra bag in the store room">' + escapeHtml(row.note) + '</textarea>';
   }
+  if (countIsNotInStock(row)) html += '<div class="hint"><b>Marked not in stock</b> by ' + escapeHtml(row.entries.map(e => e.by).filter(Boolean).join(", ") || "someone") + '</div>';
   if (mode === "audit") {
     if (row.note) html += '<div class="hint"><b>Note:</b> ' + escapeHtml(row.note) + '</div>';
     if (decided) html += '<div style="margin-top:8px; display:flex; gap:6px; align-items:center; flex-wrap:wrap;">' + decided + '</div>';
     html += countAuditButtons(row);
+    if (countIsNotInStock(row)) {
+      const ing = loadCache().ingredients.find(i => i.code === row.code);
+      html += (ing && ing.discontinued) || loadDiscontinued().indexOf(row.code) >= 0
+        ? '<div class="hint" style="font-weight:700;">Discontinued ✓ — it won\'t appear on future Count Days or Low Stock once its stock is 0.</div>'
+        : '<div class="count-actions"><button data-act="discontinue" data-code="' + escapeHtml(row.code) + '">Discontinue item</button></div>';
+    }
   }
   return html + '</div>';
 }
@@ -5539,6 +5567,7 @@ function renderCountAudit(v) {
     const nSel = ready.filter(r => countAuditSelected[r.code]).length;
     const flags = rows.filter(r => r.status === "flag");
     const left = rows.filter(r => r.status === "uncounted");
+    const noneOk = rows.filter(r => r.status === "ok" && countIsNotInStock(r));
     const approvedN = rows.filter(r => r.decision && r.decision.decision === "approved").length;
     html = '<div class="card"><div class="count-progress-head"><span class="big">' + pct + '% accounted for</span><span class="hint" style="margin:0;">' +
       (v.session.status === "submitted" ? "Submitted" + (v.session.submittedBy ? " by " + escapeHtml(v.session.submittedBy) : "") : "Still counting") + '</span></div>' +
@@ -5555,6 +5584,7 @@ function renderCountAudit(v) {
         : '<div class="empty-state">Nothing waiting for approval here.</div>') + '</div>' +
       '<h3 class="section-title">Discrepancies (' + flags.length + ')</h3>' +
       (flags.length ? flags.map(r => countItemCard(r, "audit")).join("") : '<div class="card"><div class="empty-state">No discrepancies.</div></div>') +
+      (noneOk.length ? '<details class="disc-list card"><summary>Not in stock, nothing on record (' + noneOk.length + ') — discontinue what you no longer stock</summary>' + noneOk.map(r => countItemCard(r, "audit")).join("") + '</details>' : "") +
       (left.length ? '<details class="disc-list card"><summary>Not counted (' + left.length + ') — these stay as recorded</summary>' + left.map(r => countItemCard(r, "audit")).join("") + '</details>' : "") +
       (approvedN ? '<details class="disc-list card"><summary>Approved (' + approvedN + ')</summary>' + rows.filter(r => r.decision && r.decision.decision === "approved").map(r => '<div class="ing-row"><div><div class="ing-name">' + escapeHtml(r.name) + '</div><div class="ing-meta">' + countFmt(r, r.recorded) + ' → ' + countFmt(r, r.decision.counted) + ' · ' + escapeHtml(r.decision.by || "") + '</div></div><span class="pill tally">Approved</span></div>').join("") + '</details>' : "") +
       '<button class="btn ghost" id="countReportBtn">Report: recounts and items not counted</button>' +
@@ -5562,7 +5592,10 @@ function renderCountAudit(v) {
       '<div class="hint">Closing ends this count on every device. Anything not approved stays as recorded.</div>';
   }
   if (body.contains(document.activeElement) && document.activeElement.tagName === "TEXTAREA") { body.dataset.dirty = "1"; return; }
+  // Sections the manager has opened stay open when the screen refreshes.
+  const open = Array.from(body.querySelectorAll("details[open] > summary")).map(sm => sm.textContent.replace(/\(\d+\)/, "").trim());
   body.innerHTML = html;
+  body.querySelectorAll("details > summary").forEach(sm => { if (open.indexOf(sm.textContent.replace(/\(\d+\)/, "").trim()) >= 0) sm.parentNode.open = true; });
 }
 
 let countStartStep = "";
@@ -5677,6 +5710,12 @@ document.getElementById("countPackFilter").addEventListener("click", (e) => {
 document.getElementById("countPackSearch").addEventListener("input", renderCount);
 document.getElementById("countIngLeftSearch").addEventListener("input", renderCount);
 document.getElementById("countIngLeft").addEventListener("click", (e) => {
+  const none = e.target.closest("[data-none]");
+  if (none) {
+    const r = countRows(countView()).find(x => x.code === none.dataset.none);
+    if (r) countMarkNotInStock(r);
+    return;
+  }
   const rowEl = e.target.closest("[data-pick]");
   if (!rowEl) return;
   const row = countRows(countView()).find(r => r.code === rowEl.dataset.pick);
@@ -5691,6 +5730,12 @@ document.getElementById("countDay").addEventListener("click", (e) => {
   if (del) {
     const entry = countView().entries.find(x => x.id === del.dataset.entry);
     if (entry) countDeleteEntry(entry);
+    return;
+  }
+  const none = e.target.closest("#countPackList [data-none]");
+  if (none) {
+    const r = countRows(countView()).find(x => x.code === none.dataset.none);
+    if (r) countMarkNotInStock(r);
     return;
   }
   const add = e.target.closest("[data-add]");
@@ -5756,6 +5801,17 @@ document.getElementById("countAuditBody").addEventListener("click", (e) => {
   if (act) {
     const row = countRows(countView()).find(r => r.code === act.dataset.code);
     if (!row) return;
+    if (act.dataset.act === "discontinue") {
+      if (!confirm("Discontinue " + row.name + "?\n\nIt stops appearing on future Count Days and on Low Stock once its stock is 0. Restocking it brings it back, and Undo is on the Low Stock list.")) return;
+      const cache = loadCache();
+      const ing = cache.ingredients.find(i => i.code === row.code);
+      if (ing) { ing.discontinued = true; ing.lowStockExcluded = true; saveCache(cache); }
+      saveDiscontinued(loadDiscontinued().filter(c => c !== row.code).concat([row.code]));
+      enqueue("markDiscontinued", { code: row.code, name: row.name });
+      enqueue("excludeFromLowStock", { code: row.code });
+      renderCount();
+      return;
+    }
     if (act.dataset.act === "approve") {
       if (!confirm("Accept the count for " + row.name + "?\n\nStock goes from " + countFmt(row, countBaseline(row)) + " to " + countFmt(row, row.counted) + ".")) return;
       countDecide([row], "approved");
