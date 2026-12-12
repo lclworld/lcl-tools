@@ -238,6 +238,8 @@ function buildCatalog() {
     add(`LB-${p}-${k}`, `${CONFIG.products[p].name} ${l} Label`, 'pack', 'Labels', p, k === 'SAM' ? 60 : 30, 14)));
   PIDS.forEach(p => add(`BX-${p}`, `${CONFIG.products[p].name} Product Box`, 'pack', 'Boxes', p, 30, 21));
   add('BX-DIS', 'Discovery Set Box', 'pack', 'Boxes', '', 20, 21);
+  add('BX-TIS', 'Custom Tissue Box', 'pack', 'Boxes', '', 20, 21);
+  add('PK-TISSUE', 'Tissue (unboxed)', 'pack', 'Tissue', '', 20, 14);
   const OP = 'Order packaging';
   add('OP-HANDLE', 'Mailer Bag with Handle', 'pack', OP, '', 20, 14);
   add('OP-ARC', 'ARC Label', 'pack', OP, '', 50, 14);
@@ -264,6 +266,7 @@ function buildCatalog() {
     r(`FG-${p}-SAM`, ['PK-SACHET', `LB-${p}-SAM`]);
   });
   r('FG-DGS', ['FG-E-DIS', 'FG-O-DIS', 'FG-S-DIS', 'BX-DIS']);
+  r('FG-TIS', ['PK-TISSUE', 'BX-TIS']);
   return { items, recipes };
 }
 
@@ -319,7 +322,7 @@ let URL_ = LS.get('asera.url', '') || DEFAULT_URL;
 let ROLE = LS.get('asera.role', null);
 let LAST = LS.get('asera.lastSync', '');
 let TAB = 'home', D = null, BUSY = false, ERR = '';
-const VERSION = '1.4';
+const VERSION = '1.5';
 const save = () => { LS.set('asera.state', S); LS.set('asera.queue', Q); };
 const isMgr = () => ROLE === 'manager';
 
@@ -569,7 +572,7 @@ function scrHome() {
   <h3>Finished stock</h3><div class="grid g3">${cards}</div>
   <div class="extra" style="margin-top:12px">
     <div class="card"><div><div class="t" style="font-weight:800">Discovery Gift Sets</div><div class="small muted">can assemble ${fmt(canMake('FG-DGS') || 0)} more</div></div><b>${fmt(stk('FG-DGS'))}</b></div>
-    <div class="card"><div><div class="t" style="font-weight:800">Face care tissue</div><div class="small muted">boxes in stock</div></div><b>${fmt(stk('FG-TIS'))}</b></div>
+    <div class="card"><div><div class="t" style="font-weight:800">Face care tissue</div><div class="small muted">can box ${fmt(canMake('FG-TIS') || 0)} more</div></div><b>${fmt(stk('FG-TIS'))}</b></div>
   </div>
   <h3>Needs attention</h3>
   <div class="list">${alerts.length ? alerts.slice(0, 8).map(({ i, st }) => `<button class="row" onclick="openItem('${i.id}')"><div class="grow"><div class="t">${esc(i.name)}</div><div class="s">${fmt(st.s)} left · ${runText(st)}</div></div>${chip(st.lvl)}</button>`).join('') : '<div class="empty">All packaging is above its reorder point.</div>'}</div>
@@ -589,8 +592,8 @@ function evInfo(e) {
     return { t: `${P(b.product).name} batch ${b.batchCode || ''}`, s: SIZES.map(([k, l], i) => { const v = num(b[['regular', 'discovery', 'refill', 'sample'][i]]); return v ? `${v} ${l.toLowerCase()}` : ''; }).filter(Boolean).join(', '), c: P(b.product).color, rev }; }
   if (e.type === 'order') { const o = S.Orders.find(x => String(x.id) === e.ref) || {};
     return { t: `Order ${o.orderNo || '(no number)'}`, s: `${orderSummary(o)} · ${o.channel || ''}`, c: 'var(--olive)', rev }; }
-  if (e.type === 'assembly') { const n = e.rows.filter(r => r.itemId === 'FG-DGS').reduce((a, r) => a + num(r.qty), 0);
-    return { t: `Assembled ${n} Discovery Gift Set${n === 1 ? '' : 's'}`, s: '', c: 'var(--brown)', rev }; }
+  if (e.type === 'assembly') { const made = e.rows.find(r => num(r.qty) > 0) || {};
+    return { t: `Assembled ${fmt(made.qty)} ${made.itemId === 'FG-TIS' ? 'face care tissue' : 'Discovery Gift Set' + (num(made.qty) === 1 ? '' : 's')}`, s: '', c: 'var(--brown)', rev }; }
   if (e.type === 'restock') { const r = e.rows[0]; return { t: `Restock: ${nm(r.itemId)}`, s: `+${fmt(r.qty)}${r.note ? ' · ' + esc(r.note) : ''}`, c: 'var(--ok)', rev }; }
   if (e.type === 'adjust') { const r = e.rows[0]; return { t: `Adjustment: ${nm(r.itemId)}`, s: `${num(r.qty) > 0 ? '+' : ''}${fmt(r.qty)} · ${esc(r.note || '')}`, c: 'var(--watch)', rev }; }
   if (e.type === 'use') { const m = {}; e.rows.forEach(r => m[r.itemId] = (m[r.itemId] || 0) - num(r.qty)); return { t: e.rows[0].note || 'Packaging used', s: Object.entries(m).filter(([, q]) => q).map(([id, q]) => `${fmt(q)} ${nm(id)}`).join(', '), c: 'var(--brown)', rev }; }
@@ -622,16 +625,19 @@ function reverseEntry(ref) {
    ========================================================= */
 let MAKE = 'batch';
 const FB = { p: 'E', date: today(), code: '', batchG: '', wastageG: '', REG: 0, DIS: 0, REF: 0, SAM: 0, note: '' };
-const FA = { n: 0, date: today(), note: '' };
+const FA = { sku: 'FG-DGS', n: 0, date: today(), note: '' };
+const ASM = { 'FG-DGS': ['Discovery Gift Set', 'One Elyvia, one Oryel and one Solaris discovery bottle go into one Discovery Set Box.'], 'FG-TIS': ['Face care tissue', 'One unboxed tissue goes into one Custom Tissue Box.'] };
 const autoCode = p => { const pre = P(p).code, nums = S.Batches.filter(b => String(b.batchCode).startsWith(pre)).map(b => parseInt(String(b.batchCode).slice(pre.length), 10) || 0); return pre + (Math.max(1000, ...nums) + 1); };
 function scrMake() {
   if (!FB.code) FB.code = autoCode(FB.p);
-  const seg = `<div class="seg"><button class="${MAKE === 'batch' ? 'on' : ''}" onclick="MAKE='batch';render()">Log a batch</button><button class="${MAKE === 'asm' ? 'on' : ''}" onclick="MAKE='asm';render()">Assemble gift sets</button></div>`;
+  const seg = `<div class="seg"><button class="${MAKE === 'batch' ? 'on' : ''}" onclick="MAKE='batch';render()">Log a batch</button><button class="${MAKE === 'asm' ? 'on' : ''}" onclick="MAKE='asm';render()">Assemble</button></div>`;
   if (MAKE === 'asm') {
     AFTER.push(asmPreview);
     return `<h2>Make</h2>${seg}<div class="card">
-    <p class="small muted">One Elyvia, one Oryel and one Solaris discovery bottle go into one Discovery Set Box to make one Discovery Gift Set.</p>
-    <div class="stp on" style="margin-top:14px"><div class="lbl">Sets assembled<small>can assemble ${fmt(canMake('FG-DGS') || 0)} right now</small></div>${ctr('asm', 'n', FA.n)}</div>
+    <label class="f" style="margin-top:0">What are you putting together</label>
+    <div class="pills">${Object.entries(ASM).map(([k, [l]]) => `<button class="${FA.sku === k ? 'on' : ''}" onclick="FA.sku='${k}';FA.n=0;render()">${l}</button>`).join('')}</div>
+    <p class="small muted" style="margin-top:10px">${ASM[FA.sku][1]}</p>
+    <div class="stp on" style="margin-top:12px"><div class="lbl">How many<small>can make ${fmt(canMake(FA.sku) || 0)} right now</small></div>${ctr('asm', 'n', FA.n)}</div>
     <div class="two"><div><label class="f">Date</label><input class="i" type="date" value="${FA.date}" oninput="FA.date=this.value"></div><div><label class="f">Note</label><input class="i" value="${esc(FA.note)}" oninput="FA.note=this.value" placeholder="Optional"></div></div>
     <div class="prev" id="prev"></div>
     <div class="actions"><button class="btn solid full" onclick="saveAsm()">Save assembly</button></div></div>`;
@@ -686,7 +692,7 @@ function skuNeeds(map) {
 }
 function batchAdds() { const a = {}; SIZES.forEach(([k]) => { if (num(FB[k]) > 0) a[`FG-${FB.p}-${k}`] = num(FB[k]); }); return a; }
 function batchPreview() { const el = document.getElementById('prev'); if (!el) return; const a = batchAdds(); el.innerHTML = Object.keys(a).length ? needTable(skuNeeds(a), a, 'Packaging used') : ''; }
-function asmPreview() { const el = document.getElementById('prev'); if (!el) return; const n = num(FA.n); el.innerHTML = n ? needTable(skuNeeds({ 'FG-DGS': n }), { 'FG-DGS': n }, 'Uses') : ''; }
+function asmPreview() { const el = document.getElementById('prev'); if (!el) return; const n = num(FA.n); el.innerHTML = n ? needTable(skuNeeds({ [FA.sku]: n }), { [FA.sku]: n }, 'Uses') : ''; }
 function ledgerRows(type, ref, adds, need, note) {
   const ts = new Date().toISOString(), rows = [];
   Object.entries(adds).forEach(([id, q]) => rows.push({ id: uid('L'), ts, date: type === 'batch' ? FB.date : type === 'assembly' ? FA.date : FO.date, type, ref, itemId: id, qty: q, note: note || '', role: ROLE }));
@@ -703,10 +709,10 @@ function saveBatch() {
   toast(`${P(b.product).name} batch saved`);
 }
 function saveAsm() {
-  const n = num(FA.n); if (!n) return toast('Enter how many sets');
-  const id = uid('A');
-  commit([{ sheet: 'Ledger', mode: 'append', rows: ledgerRows('assembly', id, { 'FG-DGS': n }, skuNeeds({ 'FG-DGS': n }), FA.note) }]);
-  FA.n = 0; FA.note = ''; render(); toast(`${n} gift set${n === 1 ? '' : 's'} assembled`);
+  const n = num(FA.n); if (!n) return toast('Enter how many');
+  const id = uid('A'), label = ASM[FA.sku][0];
+  commit([{ sheet: 'Ledger', mode: 'append', rows: ledgerRows('assembly', id, { [FA.sku]: n }, skuNeeds({ [FA.sku]: n }), FA.note || label) }]);
+  FA.n = 0; FA.note = ''; render(); toast(`${n} × ${label} made`);
 }
 
 /* =========================================================
