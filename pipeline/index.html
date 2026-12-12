@@ -645,7 +645,7 @@ function renderDetail() {
       <button class="btn accent" data-act="logorder">Log order</button>
       <button class="btn" data-act="newproduct">+ New product</button>
       <button class="btn" data-act="update">Add update</button>
-      <button class="btn" data-act="upload">Upload file</button>
+      <button class="btn" data-act="upload">Upload files</button>
       <button class="btn quiet" data-act="feedback">Needs feedback</button>
     </div>
     <div class="actions" style="margin-top:8px">
@@ -658,7 +658,7 @@ function renderDetail() {
     <button class="frow" data-file="${esc(f.id)}">
       <span class="ficon">${esc(fileExt(f.name))}</span>
       <span style="flex:1;min-width:0"><span class="r-name" style="display:block;overflow-wrap:anywhere">${esc(f.name)}</span>
-      <span class="r-meta">${esc(f.type)} · received ${fmt(f.date)} · ${esc(sizeWord(f.size))} · by ${esc(f.by)}${f.note ? " · " + esc(f.note) : ""}</span></span>
+      <span class="r-meta">${esc(f.type)}${f.productId && productName(f.productId) ? " · " + esc(productName(f.productId)) : ""} · received ${fmt(f.date)} · ${esc(sizeWord(f.size))} · by ${esc(f.by)}${f.note ? " · " + esc(f.note) : ""}</span></span>
     </button>`).join("")}</div>` : ""}
 
   ${notes.length ? `<h2>Feedback</h2><div class="card">${notes.map(n => `
@@ -1025,6 +1025,7 @@ const BEFORE_BRIEF = ["Reached out", "Brief sent"];
 function fileExt(name) { const m = /\.([a-z0-9]{1,5})$/i.exec(name || ""); return m ? m[1].toUpperCase() : "FILE"; }
 function sizeWord(b) { b = Number(b) || 0; return b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB"; }
 function longDate(d) { return fmt(d); }
+function productName(id) { const p = (S.current.products || []).find(x => x.id === id); return p ? p.name : ""; }
 function readAsBase64(file) {
   return new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => bad(new Error("Couldn't read that file. Try again.")); r.readAsDataURL(file); });
 }
@@ -1032,42 +1033,92 @@ function readAsBase64(file) {
 function openUploadForm() {
   const c = S.current.client;
   const early = S.current.products.filter(p => p.status === "Active" && BEFORE_BRIEF.includes(p.stage));
+  const prodOpts = S.current.products.filter(p => p.status !== "Dropped").sort(productOrder);
+  let chosen = [];   // [{file, productId}]
   openSheet(`
-    <h3>Upload file</h3>
-    <p class="sub">Optional. Use it when a client sends a brief or another document worth keeping with ${esc(c.brand)}.</p>
-    <label for="fType">What is it?</label><select id="fType">${opts(FILE_TYPES, "Product Development Brief")}</select>
+    <h3>Upload files</h3>
+    <p class="sub">Optional. Use it when a client sends a brief or another document worth keeping with ${esc(c.brand)}. You can pick several files at once, e.g. one brief per product.</p>
+    <label for="fType">What are they?</label><select id="fType">${opts(FILE_TYPES, "Product Development Brief")}</select>
     <div id="fLabelWrap" class="hidden"><label for="fLabel">Name it (e.g. Ingredient list)</label><input type="text" id="fLabel" maxlength="60"></div>
-    <label for="fFile">File (PDF, Word or photo, up to ${MAX_FILE_MB} MB)</label>
-    <input type="file" id="fFile" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.heic,.webp,application/pdf,image/*">
+    <label for="fFile">Files (PDF, Word or photo, up to ${MAX_FILE_MB} MB each)</label>
+    <input type="file" id="fFile" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.heic,.webp,application/pdf,image/*">
+    <div id="fList"></div>
     <label for="fDate">Date received</label><input type="date" id="fDate" value="${todayStr()}" max="${todayStr()}">
     <label for="fNote">Note (optional)</label><input type="text" id="fNote" maxlength="200" placeholder="e.g. Revised brief, replaces the 2 Dec one">
     <div id="fMarkWrap">${early.length ? `<label>Also move to Brief received</label>
-      <div class="hint" style="margin:0 0 4px">Untick any product this brief doesn't cover.</div>
+      <div class="hint" style="margin:0 0 4px">Untick any product these briefs don't cover.</div>
       ${productChecklist(early.map(p => p.id), p => p.status === "Active" && BEFORE_BRIEF.includes(p.stage))}` : ""}</div>
-    <div class="hint" id="fName" style="margin-top:12px"></div>
     ${actionsRow("saveFile", "Upload")}`);
-  const showName = () => {
-    const t = $("fType").value, f = $("fFile").files[0];
+  const extOf = f => /\.[a-z0-9]{1,5}$/i.test(f.name) ? f.name.slice(f.name.lastIndexOf(".")).toLowerCase() : "";
+  const nameFor = (row, i, all) => {
+    const t = $("fType").value, what = t === "Other" ? ($("fLabel").value.trim() || "...") : t;
+    const p = prodOpts.find(x => x.id === row.productId);
+    const base = c.brand + " " + (p ? p.name + " " : "") + what + " " + longDate($("fDate").value || todayStr());
+    const same = all.slice(0, i).filter(r => r.productId === row.productId).length;   // the server adds (2), (3) the same way
+    return base + (same ? " (" + (same + 1) + ")" : "") + extOf(row.file);
+  };
+  const guess = f => {   // pre-pick the product when the file name mentions it
+    const n = f.name.toLowerCase();
+    const hit = prodOpts.filter(p => n.includes(p.name.toLowerCase()) || (p.code && new RegExp("\\b" + p.code.toLowerCase() + "\\b").test(n)));
+    return hit.length === 1 ? hit[0].id : "";
+  };
+  const paint = () => {
+    const t = $("fType").value;
     $("fLabelWrap").classList.toggle("hidden", t !== "Other");
     $("fMarkWrap").classList.toggle("hidden", t !== "Product Development Brief");
-    const what = t === "Other" ? ($("fLabel").value.trim() || "...") : t;
-    const ext = f && /\.[a-z0-9]{1,5}$/i.test(f.name) ? f.name.slice(f.name.lastIndexOf(".")).toLowerCase() : "";
-    $("fName").innerHTML = `Will be saved as <b>${esc(c.brand + " " + what + " " + longDate($("fDate").value || todayStr()) + ext)}</b>`;
+    $("fList").innerHTML = chosen.length ? chosen.map((r, i) => `
+      <div class="order-line" style="display:block;padding:8px 0 8px 10px">
+        <div style="font-size:.8rem;overflow-wrap:anywhere">${esc(r.file.name)} <span class="r-meta">· ${esc(sizeWord(r.file.size))}</span>${r.file.size > MAX_FILE_MB * 1048576 ? ' <span class="never">over ' + MAX_FILE_MB + ' MB</span>' : ""}</div>
+        ${prodOpts.length ? `<select data-fi="${i}" style="margin-top:6px"><option value="">For: whole client (no product)</option>${prodOpts.map(p => `<option value="${esc(p.id)}" ${p.id === r.productId ? "selected" : ""}>For: ${esc(p.name)}</option>`).join("")}</select>` : ""}
+        <div class="hint" style="margin:4px 0 0">Saved as <b>${esc(nameFor(r, i, chosen))}</b></div>
+      </div>`).join("") : `<div class="hint">No file chosen yet.</div>`;
+    $("saveFile").textContent = chosen.length > 1 ? "Upload " + chosen.length + " files" : "Upload";
   };
-  ["fType", "fLabel", "fFile", "fDate"].forEach(id => { $(id).addEventListener("input", showName); $(id).addEventListener("change", showName); });
-  showName();
-  $("saveFile").addEventListener("click", e => submit(e.target, async () => {
-    const f = $("fFile").files[0], type = $("fType").value;
-    if (!f) throw new Error("Choose the file first");
-    if (f.size > MAX_FILE_MB * 1048576) throw new Error("That file is over " + MAX_FILE_MB + " MB. Ask the client for a smaller copy or a PDF.");
-    if (type === "Other" && !$("fLabel").value.trim()) { $("fLabel").focus(); throw new Error("Name the file, e.g. Ingredient list"); }
-    e.target.textContent = "Uploading...";
-    const data = await readAsBase64(f);
-    const mark = type === "Product Development Brief" && $("pChecks") ? checkedIds() : [];
-    const r = await api("uploadFile", { clientId: c.id, type, label: $("fLabel").value, fileName: f.name, mimeType: f.type, data,
-      date: $("fDate").value || todayStr(), note: $("fNote").value, markProductIds: mark });
-    await afterChange(r.marked ? "Uploaded and moved to Brief received" : "Uploaded");
-  }));
+  $("fFile").addEventListener("change", () => { chosen = Array.from($("fFile").files).map(f => ({ file: f, productId: guess(f) })); paint(); });
+  $("fList").addEventListener("change", e => {
+    const i = e.target.dataset.fi; if (i == null) return;
+    chosen[i].productId = e.target.value;
+    const box = document.querySelector(`#pChecks input[value="${CSS.escape(e.target.value)}"]`);
+    if (box) box.checked = true;   // a brief for a product means that product's brief arrived
+    paint();
+  });
+  ["fType", "fLabel", "fDate"].forEach(id => { $(id).addEventListener("input", paint); $(id).addEventListener("change", paint); });
+  paint();
+  $("saveFile").addEventListener("click", e => {
+    const btn = e.target, err = $("sheet").querySelector(".err"), type = $("fType").value;
+    err.textContent = "";
+    if (!chosen.length) { err.textContent = "Choose the file(s) first"; return; }
+    if (type === "Other" && !$("fLabel").value.trim()) { $("fLabel").focus(); err.textContent = "Name the files, e.g. Ingredient list"; return; }
+    const big = chosen.filter(r => r.file.size > MAX_FILE_MB * 1048576);
+    if (big.length) { err.textContent = big.map(r => r.file.name).join(", ") + (big.length === 1 ? " is" : " are") + " over " + MAX_FILE_MB + " MB. Remove it from the selection or ask the client for a smaller copy."; return; }
+    (async () => {
+      btn.disabled = true;
+      const mark = type === "Product Development Brief" && $("pChecks") ? checkedIds() : [];
+      const done = [], failed = [];
+      let marked = false;
+      for (let i = 0; i < chosen.length; i++) {
+        btn.textContent = chosen.length > 1 ? `Uploading ${i + 1} of ${chosen.length}...` : "Uploading...";
+        const r = chosen[i];
+        try {
+          const data = await readAsBase64(r.file);
+          const res = await api("uploadFile", { clientId: c.id, type, label: $("fLabel").value, fileName: r.file.name, mimeType: r.file.type, data,
+            productId: r.productId, date: $("fDate").value || todayStr(), note: $("fNote").value, markProductIds: marked ? [] : mark });
+          if (res.marked) marked = true;
+          done.push(r);
+        } catch (x) { failed.push(r.file.name + ": " + x.message); }
+      }
+      chosen = chosen.filter(r => !done.includes(r));
+      btn.disabled = false;
+      if (failed.length) {
+        paint();
+        err.innerHTML = (done.length ? `${done.length} uploaded. ` : "") + "Not uploaded:<br>" + failed.map(esc).join("<br>") + "<br>Fix and tap Upload again; only these will be sent.";
+        if (done.length) { await load(); S.current = await api("get", { id: c.id }); renderDetail(); }
+        return;
+      }
+      closeSheet();
+      await afterChange((done.length > 1 ? done.length + " files uploaded" : "Uploaded") + (marked ? " and moved to Brief received" : ""));
+    })();
+  });
 }
 
 async function openFileSheet(fid) {
