@@ -387,6 +387,9 @@ function applyPatches() {
     });
     ops.push({ sheet: 'Ledger', mode: 'append', rows: L }); if (B.length) ops.push({ sheet: 'Batches', mode: 'upsert', rows: B });
   });
+  const OPENING = { key: 'OPEN0601', date: '2026-06-01', note: 'Opening purchase, June 2026', items: { 'PK-B150': 100, 'PK-PMP150': 50, 'PK-SPR150': 50, 'PK-CAP-L': 100, 'PK-B30': 90, 'PK-SPR30': 30, 'PK-PMP30': 60, 'PK-CAP30': 90, 'PK-B100': 50, 'PK-PMP100': 50 } };
+  if (!S.Ledger.some(r => r.id === `L-${OPENING.key}-0`))
+    ops.push({ sheet: 'Ledger', mode: 'append', rows: Object.entries(OPENING.items).map(([itemId, qty], i) => ({ id: `L-${OPENING.key}-${i}`, ts: OPENING.date + 'T08:00:00', date: OPENING.date, type: 'restock', ref: `R-${OPENING.key}-${i}`, itemId, qty, note: OPENING.note, role: 'manager' })) });
   if (ops.length) commit(ops);
 }
 function historyOps(recipes) {
