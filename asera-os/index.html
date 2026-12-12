@@ -214,7 +214,7 @@ const LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAdYAAAB8CAYAAADU6pFm
 const PIDS = ['E', 'O', 'S'];
 const SIZES = [['REG', 'Regular'], ['DIS', 'Discovery'], ['REF', 'Refill'], ['SAM', 'Sample']];
 const STICKERS = [['', 'None'], ['OP-ST-OLIVE', 'Olive circle'], ['OP-ST-CREAM', 'Cream circle'], ['OP-ST-TAPE', 'Tape']];
-const OUTERS = [['OP-MAILER', 'Mailer pouch'], ['OP-HANDLE', 'Mailer bag with handle']];
+const OUTERS = [['OP-HANDLE', 'Mailer bag with handle']];
 
 /* Catalogue: 35 packaging items, 14 finished goods, and the recipes */
 function buildCatalog() {
@@ -239,7 +239,6 @@ function buildCatalog() {
   PIDS.forEach(p => add(`BX-${p}`, `${CONFIG.products[p].name} Product Box`, 'pack', 'Boxes', p, 30, 21));
   add('BX-DIS', 'Discovery Set Box', 'pack', 'Boxes', '', 20, 21);
   const OP = 'Order packaging';
-  add('OP-MAILER', 'Mailer Pouch', 'pack', OP, '', 40, 14);
   add('OP-HANDLE', 'Mailer Bag with Handle', 'pack', OP, '', 20, 14);
   add('OP-ARC', 'ARC Label', 'pack', OP, '', 50, 14);
   add('OP-TY', 'Thank You Card', 'pack', OP, '', 50, 14);
@@ -390,6 +389,9 @@ function applyPatches() {
   const OPENING = { key: 'OPEN0601', date: '2026-06-01', note: 'Opening purchase, June 2026', items: { 'PK-B150': 100, 'PK-PMP150': 50, 'PK-SPR150': 50, 'PK-CAP-L': 100, 'PK-B30': 90, 'PK-SPR30': 30, 'PK-PMP30': 60, 'PK-CAP30': 90, 'PK-B100': 50, 'PK-PMP100': 50 } };
   if (!S.Ledger.some(r => r.id === `L-${OPENING.key}-0`))
     ops.push({ sheet: 'Ledger', mode: 'append', rows: Object.entries(OPENING.items).map(([itemId, qty], i) => ({ id: `L-${OPENING.key}-${i}`, ts: OPENING.date + 'T08:00:00', date: OPENING.date, type: 'restock', ref: `R-${OPENING.key}-${i}`, itemId, qty, note: OPENING.note, role: 'manager' })) });
+  // retired items: no mailer pouch (only the bag with handle), no UVDTF stickers
+  const retire = S.Items.filter(i => i.active !== 'no' && (i.id === 'OP-MAILER' || /uvdtf/i.test(i.name))).map(i => ({ ...i, active: 'no' }));
+  if (retire.length) ops.push({ sheet: 'Items', mode: 'upsert', rows: retire });
   // batch numbering: 5 Dec run is 1001, FDA samples are 1000
   const fix = [];
   PIDS.forEach(p => {
@@ -697,7 +699,7 @@ function saveAsm() {
 /* =========================================================
    ORDERS
    ========================================================= */
-const FO = { orderNo: '', date: today(), channel: 'Website', delivery: 'WeGoo 48 hr', lines: {}, outer: 'OP-MAILER', sticker: '', value: '', note: '' };
+const FO = { orderNo: '', date: today(), channel: 'Website', delivery: 'WeGoo 48 hr', lines: {}, outer: 'OP-HANDLE', sticker: '', value: '', note: '' };
 function orderSummary(o) {
   let lines = {}; try { lines = typeof o.lines === 'string' ? JSON.parse(o.lines || '{}') : (o.lines || {}); } catch (e) {}
   return Object.entries(lines).filter(([, q]) => q > 0).map(([id, q]) => { const s = SELLABLES.find(x => x.id === id); return `${q} ${s ? s.label : id}`; }).join(', ') || 'no items';
@@ -712,11 +714,11 @@ function scrOrders() {
   <div class="two"><div><label class="f">Channel</label><select class="i" onchange="FO.channel=this.value">${CONFIG.channels.map(c => `<option ${FO.channel === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
   <div><label class="f">Delivery</label><select class="i" onchange="FO.delivery=this.value">${CONFIG.deliveries.map(c => `<option ${FO.delivery === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div></div>
   ${groups.map(g => `<label class="f">${g}</label><div class="steps">${SELLABLES.filter(s => s.group === g).map(s => `<div class="stp ${FO.lines[s.id] ? 'on' : ''}" id="st-o-${s.id}" ${s.p ? `style="border-left:4px solid ${P(s.p).color}"` : ''}><div class="lbl">${esc(s.label)}${s.sub ? `<small>${s.sub}</small>` : ''}<small>${fmt(stockFor(s))} available</small></div>${ctr('ord', s.id, FO.lines[s.id])}</div>`).join('')}</div>`).join('')}
-  <label class="f">Outer packaging</label><div class="pills">${OUTERS.map(([id, l]) => `<button class="${FO.outer === id ? 'on' : ''}" onclick="FO.outer='${id}';render()">${l}</button>`).join('')}</div>
+  ${OUTERS.length > 1 ? `<label class="f">Outer packaging</label><div class="pills">${OUTERS.map(([id, l]) => `<button class="${FO.outer === id ? 'on' : ''}" onclick="FO.outer='${id}';render()">${l}</button>`).join('')}</div>` : ''}
   <label class="f">Sticker add on</label><div class="pills">${STICKERS.map(([id, l]) => `<button class="${FO.sticker === id ? 'on' : ''}" onclick="FO.sticker='${id}';render()">${l}</button>`).join('')}</div>
   <div class="two"><div><label class="f">Order value (GHS)</label><input class="i" inputmode="decimal" value="${esc(FO.value)}" oninput="FO.value=this.value" placeholder="From Bareconnect"></div>
   <div><label class="f">Note</label><input class="i" value="${esc(FO.note)}" oninput="FO.note=this.value" placeholder="Optional"></div></div>
-  <p class="small muted" style="margin-top:10px">Every order also uses 1 ARC label and 1 thank you card.</p>
+  <p class="small muted" style="margin-top:10px">Every order also uses 1 mailer bag with handle, 1 ARC label and 1 thank you card.</p>
   <div class="prev" id="prev"></div>
   <div class="actions"><button class="btn solid full" onclick="saveOrder()">Save order</button></div></div>
   <h3>Recent orders</h3><div class="list">${recent.length ? recent.map(o => `<button class="row" onclick="openEvent('${esc(o.id)}')"><div class="grow"><div class="t">Order ${esc(o.orderNo || '(no number)')}</div><div class="s">${nice(o.date)} · ${esc(orderSummary(o))} · ${esc(o.channel)}</div></div>${isMgr() && num(o.value) ? `<div class="n" style="font-size:14px">${ghs(o.value)}</div>` : ''}</button>`).join('') : '<div class="empty">No orders yet.</div>'}</div>`;
@@ -1122,9 +1124,9 @@ function demoFill() {
   const picks = [{ 'SET-REG': 1 }, { 'E-REG': 1, 'E-SAM': 1 }, { DGS: 1 }, { 'O-REG': 1, 'S-REG': 1 }, { 'SET-REF': 1 }, { 'S-REG': 2, 'O-SAM': 1 }, { DGS: 2 }, { 'SET-REG': 1, TIS: 1 }, { 'O-REF': 1, 'E-REF': 1 }, { 'S-REF': 1 }, { 'SET-REG': 1 }, { 'E-REG': 1, 'S-SAM': 1 }];
   const vals = [560, 175, 250, 385, 460, 380, 500, 610, 310, 165, 560, 175];
   picks.forEach((lines, n) => { const id = uid('O'), date = daysAgo(14 - n);
-    O.push({ id, ts: ts(), date, orderNo: String(1001 + n), channel: CONFIG.channels[n % 3], delivery: CONFIG.deliveries[n % 2], lines: JSON.stringify(lines), outer: n % 4 ? 'OP-MAILER' : 'OP-HANDLE', sticker: ['OP-ST-OLIVE', '', 'OP-ST-CREAM', 'OP-ST-TAPE'][n % 4], value: vals[n], note: 'sample', role: ROLE });
+    O.push({ id, ts: ts(), date, orderNo: String(1001 + n), channel: CONFIG.channels[n % 3], delivery: CONFIG.deliveries[n % 2], lines: JSON.stringify(lines), outer: 'OP-HANDLE', sticker: ['OP-ST-OLIVE', '', 'OP-ST-CREAM', 'OP-ST-TAPE'][n % 4], value: vals[n], note: 'sample', role: ROLE });
     Object.entries(lines).forEach(([sid, q]) => Object.entries(SELLABLES.find(s => s.id === sid).uses).forEach(([id2, u]) => push(date, 'order', id, id2, -u * q)));
-    ['OP-ARC', 'OP-TY', n % 4 ? 'OP-MAILER' : 'OP-HANDLE', ['OP-ST-OLIVE', '', 'OP-ST-CREAM', 'OP-ST-TAPE'][n % 4]].filter(Boolean).forEach(id2 => push(date, 'order', id, id2, -1)); });
+    ['OP-ARC', 'OP-TY', 'OP-HANDLE', ['OP-ST-OLIVE', '', 'OP-ST-CREAM', 'OP-ST-TAPE'][n % 4]].filter(Boolean).forEach(id2 => push(date, 'order', id, id2, -1)); });
   commit([{ sheet: 'Batches', mode: 'append', rows: B }, { sheet: 'Orders', mode: 'append', rows: O }, { sheet: 'Ledger', mode: 'append', rows: L }]);
   toast('Sample numbers added');
 }
