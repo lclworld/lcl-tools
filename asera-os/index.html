@@ -315,7 +315,8 @@ const I = {
 const EMPTY = () => ({ Items: [], Recipes: [], Ledger: [], Batches: [], Orders: [], Prices: [], Expenses: [], Settings: [] });
 let S = LS.get('asera.state', null) || EMPTY();
 let Q = LS.get('asera.queue', []);
-let URL_ = LS.get('asera.url', '');
+const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbzcB75p7zaBXhQwtYp1MZt6JxDtmXpZY1Tf_xy-TZzv_INYDRMPor82bx2fA6QMrDE74A/exec';
+let URL_ = LS.get('asera.url', '') || DEFAULT_URL;
 let ROLE = LS.get('asera.role', null);
 let LAST = LS.get('asera.lastSync', '');
 let TAB = 'home', D = null, BUSY = false;
