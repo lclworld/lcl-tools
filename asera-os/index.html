@@ -843,7 +843,7 @@ function saveStockTake() {
    ========================================================= */
 let MG = null, OPEN = new Set(), REPSEL = new Set(['money', 'sales', 'units', 'channels', 'production', 'packaging', 'forecast']);
 let RP = { preset: 'month', from: today().slice(0, 8) + '01', to: today() };
-const PL = { p: 'E', c: { REG: 0, DIS: 0, REF: 0, SAM: 0 } };
+const PL = { c: {} };
 const tog = (k, o) => { o ? OPEN.add(k) : OPEN.delete(k); };
 const det = (k, title, body) => `<details class="det" ${OPEN.has(k) ? 'open' : ''} ontoggle="tog('${k}',this.open)"><summary>${title}</summary><div class="det-b">${body}</div></details>`;
 function setPreset(k) {
@@ -941,22 +941,29 @@ function scrPackaging() { return tool('Packaging used', `<h3>Used and lost</h3>$
 function scrForecast() { return tool('Forecast', secForecast(), { pdf: true }); }
 function scrPlanner() {
   AFTER.push(planPreview);
-  return tool('Batch planner', `<div class="card">
-  <div class="pills">${PIDS.map(p => `<button style="--pc:${P(p).color}" class="${PL.p === p ? 'on' : ''}" onclick="PL.p='${p}';render()">${P(p).name}</button>`).join('')}</div>
-  <label class="f">Units you want to fill</label>
-  <div class="steps">${SIZES.map(([k, l]) => `<div class="stp ${PL.c[k] ? 'on' : ''}" id="st-p-${k}"><div class="lbl">${l}</div>${ctr('plan', k, PL.c[k])}</div>`).join('')}</div>
-  <div class="prev" id="plan"></div></div>`);
+  return tool('Batch planner', `<p class="small muted" style="margin-bottom:12px">Enter what you want to fill for any or all products. Shared packaging such as caps, 30 mL bottles, pouches and sachets is added up across them.</p>
+  ${PIDS.map(p => `<div class="pcard" style="--pc:${P(p).color};margin-bottom:12px"><div class="pc-h"><b>${P(p).name}</b><small>${P(p).step}</small></div>
+    <div class="steps" style="padding:10px">${SIZES.map(([k, l]) => `<div class="stp ${PL.c[p + '-' + k] ? 'on' : ''}" id="st-p-${p}-${k}"><div class="lbl">${l}</div>${ctr('plan', p + '-' + k, PL.c[p + '-' + k])}</div>`).join('')}</div></div>`).join('')}
+  <div class="actions noprint" style="margin-top:0"><button class="btn sm" onclick="PL.c={};render()">Clear all</button></div>
+  <div class="prev" id="plan"></div>`);
 }
 function planPreview() {
   const el = document.getElementById('plan'); if (!el) return;
-  const a = {}; SIZES.forEach(([k]) => { if (num(PL.c[k])) a[`FG-${PL.p}-${k}`] = num(PL.c[k]); });
-  if (!Object.keys(a).length) { el.innerHTML = '<p class="small muted">Enter target units to see your estimated batch size, the packaging you need and what to order.</p>'; return; }
-  const need = skuNeeds(a), short = Object.entries(need).filter(([id, q]) => stk(id) < q);
-  const fills = Object.entries(a).map(([sku, n]) => { const f = num(D.byId[sku] && D.byId[sku].fillG) || FILL_G[PL.p][sku.slice(-3)]; return { sku, n, f, g: n * f }; });
-  const fillTotal = fills.reduce((s, x) => s + x.g, 0), batch = fillTotal / (CONFIG.yieldPct / 100);
-  el.innerHTML = `<div class="card" style="border-color:${P(PL.p).color};margin-bottom:12px"><div class="small muted" style="font-weight:700">Estimated batch size</div><div style="font-size:28px;font-weight:800;color:${P(PL.p).color}">${fmt(batch)} g</div>
-    <div class="small muted">${fills.map(x => `${fmt(x.n)} × ${fmt(x.f)} g ${esc(nm(x.sku).split(' ').slice(1).join(' ').toLowerCase())}`).join(' + ')} = ${fmt(fillTotal)} g filled, plus ${100 - CONFIG.yieldPct}% for waste and loss (${CONFIG.yieldPct}% yield)</div></div>` +
-    needTable(need, null, 'Needed', true) + (short.length ? `<div class="card" style="margin-top:10px;border-color:var(--low)"><b style="color:var(--low)">Order before this batch</b><div class="small" style="margin-top:6px">${short.map(([id, q]) => `${fmt(q - stk(id))} × ${esc(nm(id))}${num(D.byId[id] && D.byId[id].leadDays) ? ` (${fmt(D.byId[id].leadDays)} day lead time)` : ''}`).join('<br>')}</div></div>` : `<p class="small" style="color:var(--ok);font-weight:800;margin-top:8px">You have all the packaging for this batch.</p>`);
+  const all = {}, per = {};
+  PIDS.forEach(p => SIZES.forEach(([k]) => { const n = num(PL.c[p + '-' + k]); if (n) { all[`FG-${p}-${k}`] = n; (per[p] = per[p] || []).push([k, n]); } }));
+  if (!Object.keys(all).length) { el.innerHTML = '<p class="small muted">Enter target units to see each batch size, the total packaging you need and what to order.</p>'; return; }
+  let grand = 0;
+  const cards = Object.entries(per).map(([p, list]) => {
+    const fills = list.map(([k, n]) => { const sku = `FG-${p}-${k}`, f = num(D.byId[sku] && D.byId[sku].fillG) || FILL_G[p][k]; return { k, n, f, g: n * f }; });
+    const fillTotal = fills.reduce((s, x) => s + x.g, 0), batch = fillTotal / (CONFIG.yieldPct / 100); grand += batch;
+    return `<div class="card" style="border-left:5px solid ${P(p).color}"><div class="hdr-row"><b style="color:${P(p).color};font-size:16px">${P(p).name}</b><b style="font-size:22px">${fmt(batch)} g</b></div>
+      <div class="small muted" style="margin-top:4px">${fills.map(x => `${fmt(x.n)} × ${x.f} g ${SIZES.find(s => s[0] === x.k)[1].toLowerCase()}`).join(' + ')} = ${fmt(fillTotal)} g filled</div></div>`;
+  }).join('');
+  const need = skuNeeds(all), short = Object.entries(need).filter(([id, q]) => stk(id) < q);
+  el.innerHTML = `<h3 style="margin-top:6px">Batch sizes</h3><div class="grid">${cards}</div>
+    <p class="small muted" style="margin-top:6px">Each includes ${100 - CONFIG.yieldPct}% for waste and loss (${CONFIG.yieldPct}% yield). Total across products: <b>${fmt(grand)} g</b>.</p>
+    <h3>Packaging for everything</h3>` + needTable(need, null, 'Needed', true) +
+    (short.length ? `<div class="card" style="margin-top:10px;border-color:var(--low)"><b style="color:var(--low)">Order before these batches</b><div class="small" style="margin-top:6px">${short.map(([id, q]) => `${fmt(q - stk(id))} × ${esc(nm(id))}${num(D.byId[id] && D.byId[id].leadDays) ? ` (${fmt(D.byId[id].leadDays)} day lead time)` : ''}`).join('<br>')}</div></div>` : `<p class="small" style="color:var(--ok);font-weight:800;margin-top:8px">You have all the packaging for these batches.</p>`);
 }
 
 /* =========================================================
