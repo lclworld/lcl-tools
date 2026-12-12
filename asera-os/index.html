@@ -193,9 +193,9 @@ input.i.mini{width:96px;padding:7px 9px;text-align:right}
 const CONFIG = {
   pins: { staff: '2505', manager: '2635' },
   products: {
-    E: { name: 'Elyvia',  step: 'Step 1 · Cleanser',    code: 'ELY', color: '#EE9F2D' },
-    O: { name: 'Oryel',   step: 'Step 2 · Serum mist',  code: 'ORY', color: '#4BA6D6' },
-    S: { name: 'Solaris', step: 'Step 3 · Moisturiser', code: 'SOL', color: '#E07FA0' }
+    E: { name: 'Elyvia',  step: 'Step 1 · Cleanser',    code: 'AEC', color: '#EE9F2D' },
+    O: { name: 'Oryel',   step: 'Step 2 · Serum mist',  code: 'AOS', color: '#4BA6D6' },
+    S: { name: 'Solaris', step: 'Step 3 · Moisturiser', code: 'ASM', color: '#E07FA0' }
   },
   channels: ['Website', 'Instagram', 'Wholesale', 'Influencer', 'Gift', 'ACC'],
   deliveries: ['WeGoo 48 hr', 'Next day rider', 'DHL worldwide', 'Pickup'],
@@ -380,7 +380,7 @@ function applyPatches() {
     if (S.Ledger.some(r => r.id === `L-${pt.key}-0`)) return;
     const L = [], B = [];
     Object.entries(pt.refills).forEach(([p, n]) => {
-      const ref = `B-HIST-${p}`, code = P(p).code + pt.date.slice(2).replace(/-/g, '');
+      const ref = `B-HIST-${p}`, code = P(p).code + '1001';
       const add = (itemId, qty) => L.push({ id: `L-${pt.key}-${L.length}`, ts: pt.date + 'T12:00:00', date: pt.date, type: 'batch', ref, itemId, qty, note: code + ' refills', role: 'manager' });
       add(`FG-${p}-REF`, n); add('PK-POUCH', -n); add(`LB-${p}-REF`, -n);
       const b = S.Batches.find(x => x.id === ref); if (b) B.push({ ...b, refill: num(b.refill) + n });
@@ -390,19 +390,29 @@ function applyPatches() {
   const OPENING = { key: 'OPEN0601', date: '2026-06-01', note: 'Opening purchase, June 2026', items: { 'PK-B150': 100, 'PK-PMP150': 50, 'PK-SPR150': 50, 'PK-CAP-L': 100, 'PK-B30': 90, 'PK-SPR30': 30, 'PK-PMP30': 60, 'PK-CAP30': 90, 'PK-B100': 50, 'PK-PMP100': 50 } };
   if (!S.Ledger.some(r => r.id === `L-${OPENING.key}-0`))
     ops.push({ sheet: 'Ledger', mode: 'append', rows: Object.entries(OPENING.items).map(([itemId, qty], i) => ({ id: `L-${OPENING.key}-${i}`, ts: OPENING.date + 'T08:00:00', date: OPENING.date, type: 'restock', ref: `R-${OPENING.key}-${i}`, itemId, qty, note: OPENING.note, role: 'manager' })) });
+  // batch numbering: 5 Dec run is 1001, FDA samples are 1000
+  const fix = [];
+  PIDS.forEach(p => {
+    const b = S.Batches.find(x => x.id === `B-HIST-${p}`);
+    if (b && b.batchCode !== P(p).code + '1001') fix.push({ ...b, batchCode: P(p).code + '1001' });
+    if (b && !S.Batches.some(x => x.id === `B-FDA-${p}`)) fix.push(fdaBatch(p));
+  });
+  if (fix.length) ops.push({ sheet: 'Batches', mode: 'upsert', rows: fix });
   if (ops.length) commit(ops);
 }
+function fdaBatch(p) { const f = HISTORY.fda; return { id: `B-FDA-${p}`, ts: f.date + 'T12:00:00', date: f.date, product: p, batchCode: P(p).code + '1000', batchG: '', regular: f.REG, discovery: 0, refill: 0, sample: 0, wastageG: '', note: 'FDA submission samples, no boxes. All went to FDA.', role: 'manager' }; }
 function historyOps(recipes) {
   if (S.Batches.some(b => String(b.id).startsWith('B-HIST'))) return [];
   const d = HISTORY.date, ts = d + 'T12:00:00', B = [], L = [];
   const row = (type, ref, itemId, qty, note) => L.push({ id: `L-HIST-${L.length}`, ts, date: d, type, ref, itemId, qty, note, role: 'manager' });
   PIDS.forEach(p => {
-    const c = HISTORY.batches[p], id = `B-HIST-${p}`, code = P(p).code + d.slice(2).replace(/-/g, '');
+    const c = HISTORY.batches[p], id = `B-HIST-${p}`, code = P(p).code + '1001';
     B.push({ id, ts, date: d, product: p, batchCode: code, batchG: '', regular: c.REG || 0, discovery: c.DIS || 0, refill: c.REF || 0, sample: c.SAM || 0, wastageG: '', note: 'First production run', role: 'manager' });
     SIZES.forEach(([k]) => { const n = c[k]; if (!n) return; const sku = `FG-${p}-${k}`;
       row('batch', id, sku, n, code); recipes.filter(r => r.sku === sku).forEach(r => row('batch', id, r.itemId, -n * num(r.qty), code)); });
     Object.entries(HISTORY.influencer).forEach(([k, n]) => row('adjust', `J-HIST-${p}-${k}`, `FG-${p}-${k}`, -n, 'Given away · influencer allocation'));
-    const f = HISTORY.fda, note = `FDA samples: ${f.REG} ${P(p).name} regular, no box`;
+    const f = HISTORY.fda, note = `FDA samples, batch ${P(p).code}1000: ${f.REG} ${P(p).name} regular, no box`;
+    B.push(fdaBatch(p));
     recipes.filter(r => r.sku === `FG-${p}-REG` && !r.itemId.startsWith('BX-')).forEach(r =>
       L.push({ id: `L-HIST-${L.length}`, ts: f.date + 'T12:00:00', date: f.date, type: 'use', ref: `U-HIST-FDA-${p}`, itemId: r.itemId, qty: -f.REG * num(r.qty), note, role: 'manager' }));
   });
@@ -598,7 +608,7 @@ function reverseEntry(ref) {
 let MAKE = 'batch';
 const FB = { p: 'E', date: today(), code: '', batchG: '', wastageG: '', REG: 0, DIS: 0, REF: 0, SAM: 0, note: '' };
 const FA = { n: 0, date: today(), note: '' };
-const autoCode = p => P(p).code + today().slice(2).replace(/-/g, '');
+const autoCode = p => { const pre = P(p).code, nums = S.Batches.filter(b => String(b.batchCode).startsWith(pre)).map(b => parseInt(String(b.batchCode).slice(pre.length), 10) || 0); return pre + (Math.max(1000, ...nums) + 1); };
 function scrMake() {
   if (!FB.code) FB.code = autoCode(FB.p);
   const seg = `<div class="seg"><button class="${MAKE === 'batch' ? 'on' : ''}" onclick="MAKE='batch';render()">Log a batch</button><button class="${MAKE === 'asm' ? 'on' : ''}" onclick="MAKE='asm';render()">Assemble gift sets</button></div>`;
