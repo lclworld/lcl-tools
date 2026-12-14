@@ -325,7 +325,7 @@ let URL_ = LS.get('asera.url', '') || DEFAULT_URL;
 let ROLE = LS.get('asera.role', null);
 let LAST = LS.get('asera.lastSync', '');
 let TAB = 'home', D = null, BUSY = false, ERR = '';
-const VERSION = '1.6';
+const VERSION = '1.7';
 const save = () => { LS.set('asera.state', S); LS.set('asera.queue', Q); };
 const isMgr = () => ROLE === 'manager';
 
@@ -784,6 +784,7 @@ function openLabel(orderId) {
   <div class="two">${f('city', 'City', 'Accra')}${f('landmark', 'Landmark', 'Near ...')}</div>
   <div class="two">${f('content', 'Content', 'Skincare')}${f('orderNo', 'Order number', 'Optional')}</div>
   <div class="actions"><button class="btn solid" style="flex:1" onclick="saveLabelPng()">Save PNG</button><button class="btn" style="flex:1" onclick="printLabel()">${I.print} Print</button></div>
+  <p class="small muted" style="margin-top:8px">On your phone, Print opens the share sheet: pick <b>Tiny Print</b>. The label is sent upright, 5 cm wide by 8 cm long.</p>
   <div class="actions" style="margin-top:8px"><button class="btn sm" onclick="Object.keys(LB).forEach(k=>LB[k]=k==='content'?'Skincare':'');openLabel()">Clear</button></div>`);
   const go = () => drawLabel();
   if (!LOGO_IMG) { LOGO_IMG = new Image(); LOGO_IMG.onload = go; LOGO_IMG.src = LOGO_DARK; }
@@ -839,13 +840,29 @@ async function saveLabelPng() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Label saved');
 }
-function printLabel() {
+// Printer copy: turned upright so it runs 5 cm wide x 8 cm long on a 50 mm label roll
+function rotatedLabel() {
+  const c = document.getElementById('lbl'), r = document.createElement('canvas');
+  r.width = c.height; r.height = c.width;
+  const x = r.getContext('2d'); x.translate(r.width, 0); x.rotate(Math.PI / 2); x.drawImage(c, 0, 0);
+  return r;
+}
+async function printLabel() {
   const c = document.getElementById('lbl'); if (!c) return; drawLabel();
+  const r = rotatedLabel();
+  const blob = await new Promise(res => r.toBlob(res, 'image/png'));
+  const file = new File([blob], labelFile(), { type: 'image/png' });
+  // Phone or tablet: open the share sheet so the label goes straight to Tiny Print
+  if (navigator.canShare && navigator.canShare({ files: [file] }) && /iPhone|iPad|Android|Macintosh/i.test(navigator.userAgent) && 'ontouchend' in document) {
+    try { await navigator.share({ files: [file] }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  // Computer: normal print dialog at 5 x 8 cm
   let pa = document.getElementById('labelPrint');
   if (!pa) { pa = document.createElement('div'); pa.id = 'labelPrint'; document.body.appendChild(pa); }
-  pa.innerHTML = `<img src="${c.toDataURL('image/png')}" style="width:${LW}mm;height:${LH}mm;display:block">`;
-  const st = document.createElement('style'); st.id = 'labelPrintStyle';
-  st.textContent = `@media print{@page{size:${LW}mm ${LH}mm;margin:0}body>*:not(#labelPrint){display:none!important}#labelPrint{display:block!important}html,body{background:#fff!important}}`;
+  pa.innerHTML = `<img src="${r.toDataURL('image/png')}" style="width:${LH}mm;height:${LW}mm;display:block">`;
+  const st = document.createElement('style');
+  st.textContent = `@media print{@page{size:${LH}mm ${LW}mm;margin:0}body>*:not(#labelPrint){display:none!important}#labelPrint{display:block!important}html,body{background:#fff!important}}`;
   document.head.appendChild(st);
   const done = () => { st.remove(); pa.innerHTML = ''; window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
