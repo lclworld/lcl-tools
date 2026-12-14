@@ -325,7 +325,7 @@ let URL_ = LS.get('asera.url', '') || DEFAULT_URL;
 let ROLE = LS.get('asera.role', null);
 let LAST = LS.get('asera.lastSync', '');
 let TAB = 'home', D = null, BUSY = false, ERR = '';
-const VERSION = '1.7';
+const VERSION = '1.8';
 const save = () => { LS.set('asera.state', S); LS.set('asera.queue', Q); };
 const isMgr = () => ROLE === 'manager';
 
@@ -560,7 +560,7 @@ function scrHome() {
   const alerts = D.items.filter(i => i.kind === 'pack').map(i => ({ i, st: status(i) })).filter(x => x.st.lvl !== 'ok')
     .sort((a, b) => (a.st.lvl === 'low' ? 0 : 1) - (b.st.lvl === 'low' ? 0 : 1) || a.st.runway - b.st.runway);
   const kpis = [];
-  if (isMgr()) kpis.push(`<div class="kpi hi"><span>Revenue this month</span><b>${ghs(ords.reduce((a, o) => a + num(o.value), 0))}</b></div>`);
+  if (isMgr()) kpis.push(`<div class="kpi hi"><span>Revenue this month</span><b>${ghs(ords.reduce((a, o) => a + orderValue(o), 0))}</b></div>`);
   kpis.push(`<div class="kpi"><span>Orders this month</span><b>${fmt(ords.length)}</b></div>`);
   kpis.push(`<div class="kpi"><span>Units sold this month</span><b>${fmt(units)}</b></div>`);
   kpis.push(`<div class="kpi ${alerts.some(a => a.st.lvl === 'low') ? 'alert' : ''}"><span>Packaging to reorder</span><b>${alerts.filter(a => a.st.lvl === 'low').length}</b></div>`);
@@ -739,13 +739,16 @@ function scrOrders() {
   ${groups.map(g => `<label class="f">${g}</label><div class="steps">${SELLABLES.filter(s => s.group === g).map(s => `<div class="stp ${FO.lines[s.id] ? 'on' : ''}" id="st-o-${s.id}" ${s.p ? `style="border-left:4px solid ${P(s.p).color}"` : ''}><div class="lbl">${esc(s.label)}${s.sub ? `<small>${s.sub}</small>` : ''}<small>${fmt(stockFor(s))} available</small></div>${ctr('ord', s.id, FO.lines[s.id])}</div>`).join('')}</div>`).join('')}
   ${OUTERS.length > 1 ? `<label class="f">Outer packaging</label><div class="pills">${OUTERS.map(([id, l]) => `<button class="${FO.outer === id ? 'on' : ''}" onclick="FO.outer='${id}';render()">${l}</button>`).join('')}</div>` : ''}
   <label class="f">Sticker add on</label><div class="pills">${STICKERS.map(([id, l]) => `<button class="${FO.sticker === id ? 'on' : ''}" onclick="FO.sticker='${id}';render()">${l}</button>`).join('')}</div>
-  <div class="two"><div><label class="f">Order value (GHS)</label><input class="i" inputmode="decimal" value="${esc(FO.value)}" oninput="FO.value=this.value" placeholder="From Bareconnect"></div>
+  <div class="two"><div><label class="f">Order value (GHS)</label><input class="i" inputmode="decimal" value="${esc(FO.value)}" oninput="FO.value=this.value" placeholder="Leave blank for list price"></div>
   <div><label class="f">Note</label><input class="i" value="${esc(FO.note)}" oninput="FO.note=this.value" placeholder="Optional"></div></div>
   <p class="small muted" style="margin-top:10px">Every order also uses 1 mailer bag with handle, 1 ARC label and 1 thank you card.</p>
   <div class="prev" id="prev"></div>
   <div class="actions"><button class="btn solid full" onclick="saveOrder()">Save order</button></div></div>
-  <h3>Recent orders</h3><div class="list">${recent.length ? recent.map(o => `<button class="row" onclick="openEvent('${esc(o.id)}')"><div class="grow"><div class="t">Order ${esc(o.orderNo || '(no number)')}</div><div class="s">${nice(o.date)} · ${esc(orderSummary(o))} · ${esc(o.channel)}</div></div>${isMgr() && num(o.value) ? `<div class="n" style="font-size:14px">${ghs(o.value)}</div>` : ''}</button>`).join('') : '<div class="empty">No orders yet.</div>'}</div>`;
+  <h3>Recent orders</h3><div class="list">${recent.length ? recent.map(o => `<button class="row" onclick="openEvent('${esc(o.id)}')"><div class="grow"><div class="t">Order ${esc(o.orderNo || '(no number)')}</div><div class="s">${nice(o.date)} · ${esc(orderSummary(o))} · ${esc(o.channel)}</div></div>${isMgr() && orderValue(o) ? `<div class="n" style="font-size:14px">${ghs(orderValue(o))}</div>` : ''}</button>`).join('') : '<div class="empty">No orders yet.</div>'}</div>`;
 }
+// order value: what you typed, or the list price of the items when left blank
+function linesTotal(lines) { return Object.entries(lines || {}).filter(([id]) => !id.endsWith('-SAM')).reduce((a, [id, q]) => a + priceOf(id) * num(q), 0); }
+function orderValue(o) { return num(o.value) || linesTotal(parseLines(o)); }
 function stockFor(s) { return Math.min(...Object.entries(s.uses).map(([id, q]) => Math.floor(stk(id) / q))); }
 function orderUse() {
   const fg = {};
@@ -756,13 +759,13 @@ function orderUse() {
 }
 function orderPreview() {
   const el = document.getElementById('prev'); if (!el) return;
-  const u = orderUse(); el.innerHTML = Object.keys(u.fg).length ? needTable({ ...u.fg, ...u.pack }, null, 'This order takes') : '';
+  const u = orderUse(), lt = linesTotal(FO.lines); el.innerHTML = Object.keys(u.fg).length ? (lt ? `<p class="small" style="font-weight:800;color:var(--olive);margin-bottom:8px">List price total: ${ghs(lt)}${num(FO.value) ? ` · you entered ${ghs(FO.value)}` : ''}</p>` : '') + needTable({ ...u.fg, ...u.pack }, null, 'This order takes') : '';
 }
 function saveOrder() {
   const u = orderUse(); if (!Object.keys(u.fg).length) return toast('Add at least one item');
   const id = uid('O'), lines = {};
   Object.entries(FO.lines).forEach(([k, v]) => { if (num(v) > 0) lines[k] = num(v); });
-  const o = { id, ts: new Date().toISOString(), date: FO.date, orderNo: FO.orderNo, channel: FO.channel, delivery: FO.delivery, lines: JSON.stringify(lines), outer: FO.outer, sticker: FO.sticker, value: num(FO.value) || '', note: FO.note, role: ROLE };
+  const o = { id, ts: new Date().toISOString(), date: FO.date, orderNo: FO.orderNo, channel: FO.channel, delivery: FO.delivery, lines: JSON.stringify(lines), outer: FO.outer, sticker: FO.sticker, value: num(FO.value) || linesTotal(lines) || '', note: FO.note, role: ROLE };
   commit([{ sheet: 'Orders', mode: 'append', rows: [o] }, { sheet: 'Ledger', mode: 'append', rows: ledgerRows('order', id, {}, { ...u.fg, ...u.pack }, FO.orderNo) }]);
   Object.assign(FO, { orderNo: '', lines: {}, sticker: '', value: '', note: '' }); render(); toast('Order saved');
 }
@@ -1010,7 +1013,7 @@ function secUnits(from, to) {
   <p class="small muted" style="margin-top:6px">Sets are counted in their parts: a Daily Skin Reset set adds one regular of each product and one tissue. ${fmt(samples)} free samples went out with orders.</p>`;
 }
 function secChannels(from, to) {
-  const ch = {}; activeOrders().filter(o => o.date >= from && o.date <= to).forEach(o => { const c = ch[o.channel] = ch[o.channel] || { n: 0, v: 0 }; c.n++; c.v += num(o.value); });
+  const ch = {}; activeOrders().filter(o => o.date >= from && o.date <= to).forEach(o => { const c = ch[o.channel] = ch[o.channel] || { n: 0, v: 0 }; c.n++; c.v += orderValue(o); });
   return `<div class="tw"><table class="t"><tr><th>Channel</th><th class="r">Orders</th><th class="r">Revenue</th></tr>${Object.keys(ch).length ? Object.entries(ch).sort((a, b) => b[1].v - a[1].v).map(([c, x]) => `<tr><td>${esc(c)}</td><td class="r">${x.n}</td><td class="r">${ghs(x.v)}</td></tr>`).join('') : '<tr><td colspan="3" class="muted">No orders in this period</td></tr>'}</table></div>`;
 }
 function secProduction(from, to) {
