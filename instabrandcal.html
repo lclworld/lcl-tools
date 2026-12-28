@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>InstaBrand Pricing Data Generator — LCL</title>
+<style>
+  :root{ --orange:#FF914D; --cream:#FBF8EF; --yellow:#FFDE59; --brown:#5B4239; --border:#e5e0d5; }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--cream);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#2b2620;}
+  .wrap{max-width:1100px;margin:0 auto;padding:32px 20px 80px;}
+  header{display:flex;align-items:center;gap:12px;margin-bottom:4px;}
+  .logo{width:36px;height:36px;border-radius:50%;background:var(--orange);color:white;display:flex;align-items:center;justify-content:center;font-weight:700;}
+  h1{font-size:22px;margin:0;color:var(--brown);}
+  .subtitle{margin:0 0 24px 48px;color:#8a8072;font-size:13px;}
+  .panel{background:#fff;border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:18px;box-shadow:0 1px 2px rgba(0,0,0,0.03);}
+  .panel h2{font-size:15px;margin:0 0 4px;color:#3a342c;}
+  .panel .hint{font-size:12px;color:#a39a89;margin:0 0 14px;}
+  label{display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:#a39a89;margin-bottom:4px;}
+  input,select{width:100%;padding:8px 10px;border:1px solid #d7d0c2;border-radius:8px;font-size:13.5px;background:#fff;color:#2b2620;}
+  input:focus,select:focus{outline:2px solid var(--orange);outline-offset:1px;}
+  .grid{display:grid;gap:12px;}
+  .grid-2{grid-template-columns:repeat(2,1fr);}
+  .grid-3{grid-template-columns:repeat(3,1fr);}
+  .grid-4{grid-template-columns:repeat(4,1fr);}
+  .grid-5{grid-template-columns:repeat(5,1fr);}
+  @media (max-width:800px){ .grid-2,.grid-3,.grid-4,.grid-5{grid-template-columns:1fr 1fr;} }
+  .row-inline{display:flex;gap:6px;}
+  .row-inline select{width:80px;flex-shrink:0;}
+  .panel-header{display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;}
+  .chevron{transition:transform .15s ease;color:#a39a89;font-size:13px;}
+  .chevron.open{transform:rotate(90deg);}
+  .panel-body{overflow:hidden;max-height:0;transition:max-height .2s ease;}
+  .panel-body.open{max-height:3000px;}
+  .link-btn{background:none;border:none;color:var(--orange);font-weight:600;font-size:13px;cursor:pointer;padding:0;display:inline-flex;align-items:center;gap:4px;}
+  .icon-btn{background:none;border:none;cursor:pointer;color:#b4a99a;font-size:15px;display:flex;align-items:center;justify-content:center;padding:4px;flex-shrink:0;}
+  .icon-btn:hover{color:#d1453b;}
+  .extra-row{display:grid;grid-template-columns:1.6fr 1.6fr 1fr 1fr 30px;gap:8px;align-items:center;margin-bottom:8px;}
+  .pack-row{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#fffdf9;}
+  .pack-row-top{display:flex;gap:8px;align-items:center;}
+  .pack-row-top input{flex:1;}
+  .persize-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);}
+  .persize-field{display:flex;flex-direction:column;gap:2px;}
+  .persize-field label{font-size:10px;margin:0;}
+  .persize-field input{width:70px;padding:5px 7px;font-size:12.5px;}
+  .brand-row{display:grid;grid-template-columns:2fr 1fr;gap:8px;align-items:center;margin-bottom:8px;}
+  .ladder-field{display:flex;flex-direction:column;gap:2px;}
+  .ladder-field label{font-size:10.5px;margin:0;}
+  table.data{width:100%;border-collapse:collapse;font-size:12.8px;}
+  table.data th{text-align:left;background:var(--cream);color:#8a8072;font-size:10.5px;text-transform:uppercase;padding:8px 9px;white-space:nowrap;}
+  table.data td{padding:7px 9px;border-top:1px solid #f0ece1;white-space:nowrap;}
+  table.data tr td:first-child{font-weight:600;color:#3a342c;}
+  .table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px;}
+  .section-title{font-size:13.5px;font-weight:700;color:var(--brown);margin:18px 0 8px;}
+  .sample-result{background:linear-gradient(135deg,#FFF4EC,#FBF8EF);border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin-top:14px;}
+  .sample-result .amt{font-size:24px;font-weight:800;color:var(--brown);}
+  .sample-result .sub{font-size:12px;color:#a39a89;margin-top:2px;}
+  .sample-result .usd{font-size:13px;color:#a39a89;margin-top:6px;}
+  .actions{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0;}
+  .btn{padding:10px 18px;border-radius:9px;font-size:13.5px;font-weight:600;cursor:pointer;border:none;display:flex;align-items:center;gap:6px;}
+  .btn-primary{background:var(--brown);color:#fff;}
+  .btn-accent{background:var(--orange);color:#fff;}
+  .btn-outline{background:#fff;border:1px solid #d7d0c2;color:#3a342c;}
+  .status{align-self:center;font-size:13px;color:#8a8072;}
+  .history-item{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f0ece1;}
+  .history-item:last-child{border-bottom:none;}
+  .history-name{font-size:13.5px;font-weight:600;color:#3a342c;}
+  .history-date{font-size:11.5px;color:#a39a89;}
+  .print-only{display:none;}
+  @media print{
+    .no-print{display:none !important;}
+    .print-only{display:block !important;}
+    body{background:#fff;}
+    .panel{box-shadow:none;}
+  }
+
+  /* Developer notes document */
+  .subfield-group{margin-bottom:16px;}
+  .subfield-title{font-size:12px;font-weight:700;color:var(--brown);text-transform:uppercase;letter-spacing:.03em;margin:0 0 8px;}
+  textarea{width:100%;padding:8px 10px;border:1px solid #d7d0c2;border-radius:8px;font-size:13.5px;font-family:inherit;resize:vertical;min-height:60px;}
+  #devNotesDoc{display:none;}
+  body.show-devnotes-print #mainCalculator{display:none !important;}
+  body.show-devnotes-print #devNotesDoc{display:block !important;}
+  .doc-page{max-width:760px;margin:0 auto;background:#fff;padding:10px;}
+  .doc-h1{font-size:20px;font-weight:800;color:var(--brown);margin:0 0 2px;}
+  .doc-sub{font-size:12px;color:#a39a89;margin:0 0 20px;}
+  .doc-section{margin-bottom:20px;}
+  .doc-section-title{font-size:13px;font-weight:800;color:#fff;background:var(--brown);padding:6px 10px;border-radius:6px;margin:0 0 10px;}
+  .doc-row{display:flex;gap:6px;font-size:13px;padding:4px 0;border-bottom:1px solid #f0ece1;}
+  .doc-row .k{color:#8a8072;min-width:200px;flex-shrink:0;}
+  .doc-row .v{color:#2b2620;font-weight:600;}
+  .doc-table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px;}
+  .doc-table th{background:var(--cream);text-align:left;padding:6px 8px;font-size:10.5px;text-transform:uppercase;color:#8a8072;}
+  .doc-table td{padding:6px 8px;border-top:1px solid #f0ece1;}
+</style>
+</head>
+<body>
+<div class="wrap" id="mainCalculator">
+
+  <header>
+    <div class="logo">L</div>
+    <h1>InstaBrand Pricing Data Generator</h1>
+  </header>
+  <p class="subtitle">Back-office reference tables — one product, every batch size, all in one place for the developer</p>
+
+  <!-- CATEGORY / PRODUCT -->
+  <section class="panel">
+    <h2>Category &amp; product</h2>
+    <div class="grid grid-2">
+      <div><label>Category</label><select id="categorySelect"></select></div>
+      <div><label>Product</label><select id="productSelect"></select></div>
+    </div>
+  </section>
+
+  <!-- REFERENCE COSTS -->
+  <section class="panel">
+    <h2>Reference cost (fill in for one batch size — the rest generate automatically)</h2>
+    <p class="hint">Cost scales symmetrically: if 1 kg = GHS 20, 2 kg = GHS 40.</p>
+    <div class="grid grid-3">
+      <div><label>Reference batch size</label><select id="refBatchSize"></select></div>
+      <div><label>Ingredient cost (GHS)</label><input id="refIngredientCost" type="number" placeholder="0" /></div>
+      <div><label>Labor cost (GHS)</label><input id="refLaborCost" type="number" placeholder="0" /></div>
+    </div>
+    <div class="grid grid-2" style="margin-top:12px;">
+      <div><label>Overage %</label><input id="overagePercent" type="number" value="10" /></div>
+    </div>
+  </section>
+
+  <!-- MARKUP LADDER -->
+  <section class="panel">
+    <h2>Markup ladder</h2>
+    <p class="hint">Margin tapers as batch size grows — packaging, branding and extras are unaffected, they're fixed costs.</p>
+    <div class="grid grid-5" id="markupLadder"></div>
+  </section>
+
+  <!-- BASE PRICE TABLE -->
+  <section class="panel">
+    <h2>Base price — all batch sizes</h2>
+    <div class="table-wrap"><table class="data" id="baseTable"></table></div>
+  </section>
+
+  <!-- EXTRA INGREDIENTS -->
+  <section class="panel no-print">
+    <div class="panel-header" id="extraHeader">
+      <div><h2 style="display:inline;">Add-on / extra ingredients</h2>
+      <span class="hint" style="margin-left:8px;">shared database — each priced at its own reference batch, auto-scaled</span></div>
+      <span class="chevron" id="extraChevron">▶</span>
+    </div>
+    <div class="panel-body" id="extraBody">
+      <div style="height:14px;"></div>
+      <div id="extra-list"></div>
+      <button class="link-btn" id="addExtraBtn">+ Add ingredient</button>
+    </div>
+  </section>
+  <section class="panel">
+    <h2>Extra ingredient cost — all batch sizes</h2>
+    <div class="table-wrap"><table class="data" id="extraTable"></table></div>
+  </section>
+
+  <!-- PACKAGING -->
+  <section class="panel no-print">
+    <div class="panel-header" id="packHeader">
+      <div><h2 style="display:inline;">Packaging cost catalog</h2>
+      <span class="hint" style="margin-left:8px;">fixed catalog of your real packaging — cost per unit by size, color has no price impact</span></div>
+      <span class="chevron" id="packChevron">▶</span>
+    </div>
+    <div class="panel-body" id="packBody">
+      <div style="height:14px;"></div>
+      <div id="pack-list"></div>
+    </div>
+  </section>
+  <section class="panel">
+    <h2>Yield — units produced per batch size, by fill volume</h2>
+    <div class="table-wrap"><table class="data" id="yieldTable"></table></div>
+    <p class="section-title">Packaging options for this product</p>
+    <div class="table-wrap"><table class="data" id="packagingUnitTable"></table></div>
+    <p class="hint" id="customPackNote" style="display:none;margin-top:10px;">This product uses custom packaging — no catalog pricing applies. Note packaging details in the developer notes section below.</p>
+  </section>
+
+  <!-- BRANDING -->
+  <section class="panel no-print">
+    <h2>Branding &amp; finishing — cost per unit</h2>
+    <p class="hint">Batch-independent, fixed cost — not affected by the markup ladder. Multiply by yield above to get a total for any batch/fill-volume combo.</p>
+    <div id="brand-list"></div>
+  </section>
+
+  <!-- SAMPLE CALCULATION -->
+  <section class="panel">
+    <h2>Sample calculation <span class="hint" style="text-transform:none;">— sanity-check one full combination</span></h2>
+    <div class="grid grid-5">
+      <div><label>Batch size</label><select id="sampleBatch"></select></div>
+      <div><label>Fill volume</label><select id="sampleFill"></select></div>
+      <div><label>Packaging type</label><select id="samplePack"></select></div>
+      <div><label>Color</label><select id="sampleColor"></select></div>
+      <div><label>Branding</label><select id="sampleBrand"></select></div>
+    </div>
+    <div class="grid grid-2" style="margin-top:12px;">
+      <div><label>Exchange rate (GHS/USD)</label><input id="exchangeRate" type="number" placeholder="e.g. 15" /></div>
+    </div>
+    <div style="margin-top:14px;">
+      <label>Add-ons this client is choosing <span class="hint" style="display:inline;text-transform:none;">(unchecked = not included — a real client rarely picks every add-on)</span></label>
+      <div id="sampleAddonChecks"></div>
+    </div>
+
+    <div class="sample-result">
+      <div class="amt" id="sampleTotal">GHS 0.00</div>
+      <div class="sub" id="sampleSub">total production cost</div>
+      <div class="amt" id="sampleUnit" style="font-size:18px;margin-top:8px;">GHS 0.00 / unit</div>
+      <div class="usd" id="sampleUsd"></div>
+    </div>
+  </section>
+
+  <!-- ADDITIONAL DETAILS FOR DEVELOPER NOTES -->
+  <section class="panel no-print">
+    <div class="panel-header" id="devHeader">
+      <div><h2 style="display:inline;">Additional details for developer notes</h2>
+      <span class="hint" style="margin-left:8px;">only needed for the PDF handoff doc — not used in the pricing tables above</span></div>
+      <span class="chevron" id="devChevron">▶</span>
+    </div>
+    <div class="panel-body" id="devBody">
+      <div style="height:14px;"></div>
+
+      <div class="subfield-group">
+        <p class="subfield-title">Product</p>
+        <div class="grid grid-2">
+          <div><label>Product type</label><input id="devProductType" placeholder="e.g. Emulsion, Serum" /></div>
+          <div><label>Target user</label><input id="devTargetUser" /></div>
+        </div>
+        <div class="grid grid-2" style="margin-top:12px;">
+          <div><label>Brief description (optional)</label><textarea id="devDescription"></textarea></div>
+          <div><label>Key benefits (optional)</label><textarea id="devBenefits"></textarea></div>
+        </div>
+      </div>
+
+      <div class="subfield-group">
+        <p class="subfield-title">Ingredients</p>
+        <label>Full INCI list — comma separated</label>
+        <textarea id="devIngredients" placeholder="Aqua, Glycerin, Cetearyl Alcohol, ..."></textarea>
+        <div class="grid grid-4" style="margin-top:12px;">
+          <div><label>Fragrance / flavor</label><input id="devFragrance" /></div>
+          <div><label>Colour</label><input id="devColour" /></div>
+          <div><label>Preservative system</label><input id="devPreservative" /></div>
+          <div><label>Other notes</label><input id="devIngredientNotes" /></div>
+        </div>
+      </div>
+
+      <div class="subfield-group">
+        <p class="subfield-title">Add-on notes</p>
+        <label>Minimum quantity, compatibility, extra processing, etc. (optional)</label>
+        <textarea id="devAddonNotes"></textarea>
+      </div>
+
+      <div class="subfield-group">
+        <p class="subfield-title">Packaging &amp; branding detail</p>
+        <div class="grid grid-3">
+          <div><label>Packaging material</label><input id="devPackagingMaterial" placeholder="e.g. PET plastic" /></div>
+          <div><label>Label type</label><input id="devLabelType" /></div>
+          <div><label>Label size</label><input id="devLabelSize" /></div>
+        </div>
+        <div class="grid grid-2" style="margin-top:12px;">
+          <div><label>Label material</label><input id="devLabelMaterial" /></div>
+          <div><label>Packaging notes</label><input id="devPackagingNotes" /></div>
+        </div>
+      </div>
+
+      <div class="subfield-group">
+        <p class="subfield-title">Production notes</p>
+        <div class="grid grid-3">
+          <div><label>Manufacturing time</label><input id="devMfgTime" /></div>
+          <div><label>Filling / packaging requirements</label><input id="devFillingReq" /></div>
+          <div><label>Storage requirements</label><input id="devStorage" /></div>
+        </div>
+        <div class="grid grid-2" style="margin-top:12px;">
+          <div><label>Shelf life</label><input id="devShelfLife" /></div>
+          <div><label>Special production instructions</label><input id="devSpecialInstructions" /></div>
+        </div>
+      </div>
+
+      <div class="subfield-group">
+        <p class="subfield-title">Regulatory &amp; quality</p>
+        <div class="grid grid-3">
+          <div><label>FDA status</label><input id="devFDAStatus" /></div>
+          <div><label>Product registration required</label>
+            <select id="devRegRequired"><option value="">—</option><option value="Yes">Yes</option><option value="No">No</option></select>
+          </div>
+          <div><label>Required testing</label><input id="devRequiredTesting" /></div>
+        </div>
+        <div class="grid grid-3" style="margin-top:12px;">
+          <div><label>Stability testing</label><input id="devStabilityTesting" /></div>
+          <div><label>Microbiological testing</label><input id="devMicroTesting" /></div>
+          <div><label>Other regulatory notes</label><input id="devRegNotes" /></div>
+        </div>
+      </div>
+
+      <div class="subfield-group">
+        <p class="subfield-title">Status</p>
+        <div class="grid grid-4">
+          <div><label>Development status</label>
+            <select id="devStatus">
+              <option value="Concept">Concept</option>
+              <option value="Formulating">Formulating</option>
+              <option value="Sample Ready">Sample Ready</option>
+              <option value="Approved">Approved</option>
+              <option value="In Production">In Production</option>
+              <option value="Completed">Completed</option>
+            </select>
+          </div>
+          <div><label>Formula version</label><input id="devFormulaVersion" /></div>
+          <div><label>Date created</label><input id="devDateCreated" type="date" /></div>
+          <div><label>Last updated</label><input id="devDateUpdated" type="date" /></div>
+        </div>
+      </div>
+
+      <div class="subfield-group">
+        <p class="subfield-title">Pricing notes</p>
+        <div class="grid grid-3">
+          <div><label>Recommended wholesale price (GHS)</label><input id="devWholesale" type="number" /></div>
+          <div><label>Recommended retail price (GHS)</label><input id="devRetail" type="number" /></div>
+          <div><label>Minimum order quantity</label><input id="devMOQ" /></div>
+        </div>
+        <div style="margin-top:12px;"><label>Price notes</label><textarea id="devPriceNotes"></textarea></div>
+      </div>
+
+      <div style="margin-top:4px;"><label>Additional notes</label><textarea id="devAdditionalNotes"></textarea></div>
+    </div>
+  </section>
+
+  <div class="actions no-print">
+    <button class="btn btn-primary" id="saveHistoryBtn">💾 Save to history</button>
+    <button class="btn btn-accent" id="printBtn">🖨 Print / Save as PDF</button>
+    <button class="btn btn-outline" id="genDevNotesBtn">🗂 Generate developer notes (PDF)</button>
+    <button class="btn btn-outline" id="historyToggleBtn">🕐 History (<span id="historyCount">0</span>)</button>
+    <span class="status" id="statusMsg"></span>
+  </div>
+
+  <section class="panel no-print" id="historyPanel" style="display:none;">
+    <h2>Saved calculations</h2>
+    <div id="historyList"></div>
+  </section>
+
+</div>
+
+<div id="devNotesDoc">
+  <div class="doc-page">
+    <div class="doc-h1" id="docTitle"></div>
+    <div class="doc-sub" id="docSub"></div>
+    <div id="docBody"></div>
+  </div>
+</div>
+
+<script>
+// ---------------- Catalog ----------------
+const CATALOG = {
+  'Body Care': { batchSizes:[5,10,25,100,500], products:[
+    {name:'Hand & Body Wash Gel', fillVolumes:[100,250,500], unit:'ml'},
+    {name:'Hand & Body Lotion', fillVolumes:[100,250,500], unit:'ml'},
+    {name:'Hand & Body Scrub', fillVolumes:[100,250,500], unit:'ml'},
+    {name:'Body Butter', fillVolumes:[100,250,500], unit:'ml'},
+    {name:'Body Oil', fillVolumes:[100,250,500], unit:'ml'},
+  ]},
+  'Face Care': { batchSizes:[2,5,10,25,100], products:[
+    {name:'Cleanser', fillVolumes:[50,100,250], unit:'ml'},
+    {name:'Toner', fillVolumes:[50,100,250], unit:'ml'},
+    {name:'Serum', fillVolumes:[30,50,100], unit:'ml'},
+    {name:'Moisturizer', fillVolumes:[30,50,100], unit:'ml'},
+  ]},
+  'Hair Care': { batchSizes:[5,10,25,100,500], products:[
+    {name:'Conditioner', fillVolumes:[100,250,500], unit:'ml'},
+    {name:'Shampoo', fillVolumes:[100,250,500], unit:'ml'},
+    {name:'Hair Mask', fillVolumes:[100,250,500], unit:'ml'},
+    {name:'Hair Oil', fillVolumes:[100,250,500], unit:'ml'},
+  ]},
+  'Lip Care': { batchSizes:[0.5,1,3,5,10], products:[
+    {name:'Lip Gloss', fillVolumes:[5,7,10], unit:'ml'},
+    {name:'Lip Balm (Tube)', fillVolumes:[5], unit:'g'},
+    {name:'Glossy Balm', fillVolumes:[5,10,15], unit:'ml'},
+    {name:'Lip Scrub', fillVolumes:[5,10,15], unit:'g'},
+  ]},
+};
+const BRAND_OPTIONS = ['Unbranded','Wraparound label','Front-only label','Front and back label'];
+const DEFAULT_MARKUP_LADDER = [30,27,25,21,19];
+
+let uidCounter = 0;
+const nextId = () => 'row_' + Date.now() + '_' + (uidCounter++);
+const fmtGHS = (n) => 'GHS ' + (isFinite(n)?n:0).toLocaleString('en-GH', {minimumFractionDigits:2, maximumFractionDigits:2});
+const fmtUSD = (n) => '$' + (isFinite(n)?n:0).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+const escapeAttr = (v) => String(v).replace(/"/g,'&quot;');
+
+// ---------------- Category / product selects ----------------
+const categorySelect = document.getElementById('categorySelect');
+const productSelect = document.getElementById('productSelect');
+Object.keys(CATALOG).forEach(cat => {
+  const opt = document.createElement('option'); opt.value = cat; opt.textContent = cat;
+  categorySelect.appendChild(opt);
+});
+function populateProducts(){
+  productSelect.innerHTML = '';
+  CATALOG[categorySelect.value].products.forEach(p => {
+    const opt = document.createElement('option'); opt.value = p.name; opt.textContent = p.name;
+    productSelect.appendChild(opt);
+  });
+}
+populateProducts();
+function currentProduct(){ return CATALOG[categorySelect.value].products.find(p => p.name === productSelect.value); }
+function currentBatchSizes(){ return CATALOG[categorySelect.value].batchSizes; }
+
+function populateRefBatchSelect(){
+  const sel = document.getElementById('refBatchSize');
+  const prev = sel.value;
+  sel.innerHTML = '';
+  currentBatchSizes().forEach(s => {
+    const opt = document.createElement('option'); opt.value = s; opt.textContent = s + ' L';
+    sel.appendChild(opt);
+  });
+  if(currentBatchSizes().includes(Number(prev))) sel.value = prev;
+}
+populateRefBatchSelect();
+
+// ---------------- Markup ladder UI ----------------
+const markupLadderEl = document.getElementById('markupLadder');
+function renderMarkupLadderInputs(values){
+  const sizes = currentBatchSizes();
+  markupLadderEl.innerHTML = '';
+  sizes.forEach((s, i) => {
+    const field = document.createElement('div');
+    field.className = 'ladder-field';
+    field.innerHTML = `<label>${s} L</label><input type="number" class="markup-input" data-idx="${i}" value="${escapeAttr(values[i] != null ? values[i] : DEFAULT_MARKUP_LADDER[i])}" />`;
+    markupLadderEl.appendChild(field);
+  });
+  markupLadderEl.querySelectorAll('.markup-input').forEach(el => {
+    el.addEventListener('input', persistCurrentProductRef);
+    el.addEventListener('change', () => { persistCurrentProductRef(); renderAll(); });
+  });
+}
+function readMarkupLadder(){
+  return Array.from(markupLadderEl.querySelectorAll('.markup-input')).map(el => Number(el.value) || 0);
+}
+
+// ---------------- Persisted per-product reference costs ----------------
+const PRODUCT_REF_KEY = 'instabrand_be_productrefs_v2';
+function loadProductRefs(){ try{ return JSON.parse(localStorage.getItem(PRODUCT_REF_KEY)) || {}; }catch(e){ return {}; } }
+function saveProductRefs(refs){ localStorage.setItem(PRODUCT_REF_KEY, JSON.stringify(refs)); }
+function productKey(){ return categorySelect.value + '|' + productSelect.value; }
+function loadCurrentProductRef(){
+  const refs = loadProductRefs();
+  const data = refs[productKey()] || { refBatchSize: currentBatchSizes()[0], refIngredientCost:'', refLaborCost:'', overagePercent:10, markups: DEFAULT_MARKUP_LADDER };
+  document.getElementById('refBatchSize').value = data.refBatchSize;
+  document.getElementById('refIngredientCost').value = data.refIngredientCost;
+  document.getElementById('refLaborCost').value = data.refLaborCost;
+  document.getElementById('overagePercent').value = data.overagePercent;
+  renderMarkupLadderInputs(data.markups || DEFAULT_MARKUP_LADDER);
+}
+function persistCurrentProductRef(){
+  const refs = loadProductRefs();
+  refs[productKey()] = {
+    refBatchSize: Number(document.getElementById('refBatchSize').value),
+    refIngredientCost: document.getElementById('refIngredientCost').value,
+    refLaborCost: document.getElementById('refLaborCost').value,
+    overagePercent: document.getElementById('overagePercent').value,
+    markups: readMarkupLadder(),
+  };
+  saveProductRefs(refs);
+}
+
+categorySelect.addEventListener('change', () => { populateProducts(); populateRefBatchSelect(); loadCurrentProductRef(); onProductChange(); });
+productSelect.addEventListener('change', () => { loadCurrentProductRef(); onProductChange(); });
+loadCurrentProductRef();
+
+// ---------------- Extra ingredients (global) ----------------
+const extraList = document.getElementById('extra-list');
+const EXTRA_KEY = 'instabrand_be_extras_v1';
+function createExtraRow(data){
+  data = data || { name:'', purpose:'', refBatch:5, refCost:0 };
+  const row = document.createElement('div');
+  row.className = 'extra-row';
+  row.innerHTML = `
+    <input class="ex-name" placeholder="Ingredient name" value="${escapeAttr(data.name)}" />
+    <input class="ex-purpose" placeholder="Purpose/benefit (optional)" value="${escapeAttr(data.purpose||'')}" />
+    <input class="ex-refbatch" type="number" step="0.1" placeholder="Ref batch (L)" value="${escapeAttr(data.refBatch)}" />
+    <input class="ex-refcost" type="number" placeholder="Cost at that batch (GHS)" value="${escapeAttr(data.refCost)}" />
+    <button class="icon-btn remove-extra" title="Remove">✕</button>
+  `;
+  row.querySelector('.remove-extra').addEventListener('click', () => { row.remove(); persistExtras(); renderAll(); });
+  row.querySelectorAll('input').forEach(el => { el.addEventListener('input', () => persistExtras()); el.addEventListener('change', () => { persistExtras(); renderAll(); }); });
+  return row;
+}
+function readExtras(){
+  return Array.from(extraList.querySelectorAll('.extra-row')).map(row => ({
+    name: row.querySelector('.ex-name').value,
+    purpose: row.querySelector('.ex-purpose').value,
+    refBatch: Number(row.querySelector('.ex-refbatch').value) || 1,
+    refCost: Number(row.querySelector('.ex-refcost').value) || 0,
+  })).filter(x => x.name);
+}
+function persistExtras(){ try{ localStorage.setItem(EXTRA_KEY, JSON.stringify(readExtras())); }catch(e){} }
+function loadExtras(){ try{ return JSON.parse(localStorage.getItem(EXTRA_KEY)) || []; }catch(e){ return []; } }
+loadExtras().forEach(d => extraList.appendChild(createExtraRow(d)));
+document.getElementById('addExtraBtn').addEventListener('click', () => extraList.appendChild(createExtraRow()));
+
+// ---------------- Packaging: fixed real catalog ----------------
+const PACKAGING_TYPES = {
+  'Plastic Jar':          { colors:['Transparent','Amber','Black','White'], sizes:[30,50,100,250,500], unit:'ml' },
+  'Squeeze Tube':         { colors:['White','Black'], sizes:[50,100,250,500], unit:'ml' },
+  'Disc Cap Bottle':      { colors:['Transparent','Amber','Black','White'], sizes:[50,250,500], unit:'ml' },
+  'Pump Cap Bottle':      { colors:['Transparent','Amber','Black','White'], sizes:[50,250,500], unit:'ml' },
+  'Flip Cap Bottle':      { colors:['Transparent','Amber','Black','White'], sizes:[50,100,250,500], unit:'ml' },
+  'Glass Dropper Bottle': { colors:['Transparent','Frosted','Amber','Black'], sizes:[30,50,100], unit:'ml' },
+  'Glass Jar':            { colors:['Clear/White cover','Clear/Black cover','Frosted/White cover','Frosted/Black cover'], sizes:[30,50], unit:'ml' },
+  'Spray Bottle':         { colors:['Transparent/White cap','Transparent/Black cap','Black/White cap','Black/Black cap','Amber/White cap','Amber/Black cap'], sizes:[50,100], unit:'ml' },
+  'Lip Balm Tube':        { colors:['Transparent','Black','White'], sizes:[5], unit:'g' },
+  'Mini Jar':             { colors:['White','Black','Pink','Clear'], sizes:[5,10,15], unit:'g' },
+};
+const OWN_PACKAGING = 'Supply my own packaging';
+
+// product name -> [{type, sizes:[...]}] ; isCustom products get free-text packaging instead
+const PRODUCT_PACKAGING = {
+  'Hand & Body Wash Gel': [ {type:'Squeeze Tube', sizes:[50,100,250,500]}, {type:'Disc Cap Bottle', sizes:[250,500]}, {type:'Pump Cap Bottle', sizes:[250,500]}, {type:'Flip Cap Bottle', sizes:[100,250,500]} ],
+  'Hand & Body Lotion':   [ {type:'Squeeze Tube', sizes:[50,100,250,500]}, {type:'Disc Cap Bottle', sizes:[250,500]}, {type:'Pump Cap Bottle', sizes:[250,500]}, {type:'Flip Cap Bottle', sizes:[100,250,500]} ],
+  'Hand & Body Scrub':    [ {type:'Plastic Jar', sizes:[100,250,500]} ],
+  'Body Butter':          [ {type:'Plastic Jar', sizes:[100,250,500]} ],
+  'Body Oil':             [ {type:'Disc Cap Bottle', sizes:[250,500]}, {type:'Pump Cap Bottle', sizes:[250,500]}, {type:'Flip Cap Bottle', sizes:[100,250,500]}, {type:'Glass Dropper Bottle', sizes:[50,100]} ],
+  'Conditioner':          [ {type:'Squeeze Tube', sizes:[50,100,250,500]}, {type:'Disc Cap Bottle', sizes:[250,500]}, {type:'Pump Cap Bottle', sizes:[250,500]}, {type:'Flip Cap Bottle', sizes:[100,250,500]} ],
+  'Shampoo':              [ {type:'Squeeze Tube', sizes:[50,100,250,500]}, {type:'Disc Cap Bottle', sizes:[250,500]}, {type:'Pump Cap Bottle', sizes:[250,500]}, {type:'Flip Cap Bottle', sizes:[100,250,500]} ],
+  'Hair Mask':            [ {type:'Plastic Jar', sizes:[100,250,500]} ],
+  'Hair Oil':             [ {type:'Disc Cap Bottle', sizes:[250,500]}, {type:'Pump Cap Bottle', sizes:[250,500]}, {type:'Flip Cap Bottle', sizes:[100,250,500]}, {type:'Glass Dropper Bottle', sizes:[50,100]} ],
+  'Cleanser':             [ {type:'Squeeze Tube', sizes:[50,100,250]}, {type:'Disc Cap Bottle', sizes:[50,250]}, {type:'Pump Cap Bottle', sizes:[50,250]}, {type:'Flip Cap Bottle', sizes:[50,100,250]}, {type:'Spray Bottle', sizes:[50,100]} ],
+  'Toner':                [ {type:'Disc Cap Bottle', sizes:[50,250]}, {type:'Pump Cap Bottle', sizes:[50,250]}, {type:'Flip Cap Bottle', sizes:[50,100,250]}, {type:'Spray Bottle', sizes:[50,100]} ],
+  'Serum':                [ {type:'Glass Dropper Bottle', sizes:[30,50,100]} ],
+  'Moisturizer':          [ {type:'Plastic Jar', sizes:[30,50,100]}, {type:'Glass Jar', sizes:[30,50]} ],
+  'Lip Gloss':            { isCustom:true },
+  'Lip Balm (Tube)':      [ {type:'Lip Balm Tube', sizes:[5]}, {type:'Mini Jar', sizes:[5]} ],
+  'Glossy Balm':          { isCustom:true },
+  'Lip Scrub':            [ {type:'Mini Jar', sizes:[5,10,15]} ],
+};
+
+function productPackagingOptions(product){
+  const entry = PRODUCT_PACKAGING[product.name];
+  if(!entry || entry.isCustom) return { isCustom:true };
+  // include "supply my own" at every size the product itself offers
+  const own = { type: OWN_PACKAGING, sizes: [...product.fillVolumes] };
+  return { isCustom:false, options:[...entry, own] };
+}
+
+// Packaging costs: keyed by packagingType|size+unit, global, editable
+const PACK_COST_KEY = 'instabrand_be_packagingcosts_v1';
+function loadPackCosts(){ try{ return JSON.parse(localStorage.getItem(PACK_COST_KEY)) || {}; }catch(e){ return {}; } }
+function savePackCosts(store){ localStorage.setItem(PACK_COST_KEY, JSON.stringify(store)); }
+function packCostKey(type, size, unit){ return type + '|' + size + unit; }
+function getPackCost(type, size, unit){
+  if(type === OWN_PACKAGING) return 0;
+  const store = loadPackCosts();
+  return Number(store[packCostKey(type,size,unit)]) || 0;
+}
+function setPackCost(type, size, unit, value){
+  const store = loadPackCosts();
+  store[packCostKey(type,size,unit)] = value;
+  savePackCosts(store);
+}
+
+const packList = document.getElementById('pack-list');
+function renderPackagingCostCatalog(){
+  packList.innerHTML = '';
+  Object.entries(PACKAGING_TYPES).forEach(([name, def]) => {
+    const row = document.createElement('div');
+    row.className = 'pack-row';
+    const colorNote = def.colors.join(' / ');
+    row.innerHTML = `<div class="pack-row-top"><div style="flex:1;"><strong>${name}</strong><div class="hint" style="margin:2px 0 0;">${colorNote}</div></div></div><div class="persize-grid"></div>`;
+    const grid = row.querySelector('.persize-grid');
+    def.sizes.forEach(size => {
+      const field = document.createElement('div');
+      field.className = 'persize-field';
+      const val = getPackCost(name, size, def.unit);
+      field.innerHTML = `<label>${size}${def.unit}</label><input type="number" value="${val || ''}" placeholder="0" />`;
+      field.querySelector('input').addEventListener('input', (e) => setPackCost(name, size, def.unit, e.target.value));
+      field.querySelector('input').addEventListener('change', () => renderAll());
+      grid.appendChild(field);
+    });
+    packList.appendChild(row);
+  });
+}
+renderPackagingCostCatalog();
+
+function collapsible(headerId, bodyId, chevronId){
+  const header = document.getElementById(headerId), body = document.getElementById(bodyId), chevron = document.getElementById(chevronId);
+  header.addEventListener('click', () => { const isOpen = body.classList.toggle('open'); chevron.classList.toggle('open', isOpen); });
+}
+collapsible('extraHeader','extraBody','extraChevron');
+collapsible('packHeader','packBody','packChevron');
+collapsible('devHeader','devBody','devChevron');
+
+// ---------------- Developer notes fields (persisted per product) ----------------
+const DEV_FIELD_IDS = ['devProductType','devTargetUser','devDescription','devBenefits','devIngredients',
+  'devFragrance','devColour','devPreservative','devIngredientNotes','devAddonNotes',
+  'devPackagingMaterial','devLabelType','devLabelSize','devLabelMaterial','devPackagingNotes',
+  'devMfgTime','devFillingReq','devStorage','devShelfLife','devSpecialInstructions',
+  'devFDAStatus','devRegRequired','devRequiredTesting','devStabilityTesting','devMicroTesting','devRegNotes',
+  'devStatus','devFormulaVersion','devDateCreated','devDateUpdated',
+  'devWholesale','devRetail','devMOQ','devPriceNotes','devAdditionalNotes'];
+const DEV_NOTES_KEY = 'instabrand_be_devnotes_v1';
+function loadDevNotesStore(){ try{ return JSON.parse(localStorage.getItem(DEV_NOTES_KEY)) || {}; }catch(e){ return {}; } }
+function saveDevNotesStore(store){ localStorage.setItem(DEV_NOTES_KEY, JSON.stringify(store)); }
+function loadCurrentDevNotes(){
+  const store = loadDevNotesStore();
+  const data = store[productKey()] || {};
+  DEV_FIELD_IDS.forEach(id => { document.getElementById(id).value = data[id] || ''; });
+}
+function persistCurrentDevNotes(){
+  const store = loadDevNotesStore();
+  const data = {};
+  DEV_FIELD_IDS.forEach(id => { data[id] = document.getElementById(id).value; });
+  store[productKey()] = data;
+  saveDevNotesStore(store);
+}
+DEV_FIELD_IDS.forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener('input', persistCurrentDevNotes);
+  el.addEventListener('change', persistCurrentDevNotes);
+});
+loadCurrentDevNotes();
+
+// ---------------- Branding (global) ----------------
+const BRAND_KEY = 'instabrand_be_branding_v1';
+const brandListEl = document.getElementById('brand-list');
+function loadBranding(){ try{ return JSON.parse(localStorage.getItem(BRAND_KEY)) || {}; }catch(e){ return {}; } }
+function persistBranding(){
+  const prices = {};
+  brandListEl.querySelectorAll('.brand-row').forEach(el => { prices[el.dataset.name] = el.querySelector('input').value; });
+  localStorage.setItem(BRAND_KEY, JSON.stringify(prices));
+}
+function buildBrandList(){
+  const saved = loadBranding();
+  brandListEl.innerHTML = '';
+  [...BRAND_OPTIONS, 'Individual boxing'].forEach(name => {
+    const row = document.createElement('div');
+    row.className = 'brand-row';
+    row.dataset.name = name;
+    const val = saved[name] != null ? saved[name] : '';
+    row.innerHTML = `<div>${name}</div><input type="number" placeholder="Cost per unit (GHS)" value="${escapeAttr(val)}" />`;
+    row.querySelector('input').addEventListener('input', () => persistBranding());
+    row.querySelector('input').addEventListener('change', () => { persistBranding(); renderAll(); });
+    brandListEl.appendChild(row);
+  });
+}
+buildBrandList();
+
+// ---------------- Exchange rate ----------------
+const RATE_KEY = 'instabrand_be_exchangerate_v1';
+const exchangeRateEl = document.getElementById('exchangeRate');
+exchangeRateEl.value = localStorage.getItem(RATE_KEY) || '';
+exchangeRateEl.addEventListener('input', () => { localStorage.setItem(RATE_KEY, exchangeRateEl.value); renderSample(); });
+
+// ---------------- Calculation helpers ----------------
+function refConfig(){
+  return {
+    refBatch: Number(document.getElementById('refBatchSize').value) || 1,
+    refIngredientCost: Number(document.getElementById('refIngredientCost').value) || 0,
+    refLaborCost: Number(document.getElementById('refLaborCost').value) || 0,
+    overagePct: Number(document.getElementById('overagePercent').value) || 0,
+    markups: readMarkupLadder(),
+  };
+}
+function basePriceAt(batchSize, cfg){
+  const sizes = currentBatchSizes();
+  const idx = sizes.indexOf(batchSize);
+  const markupPct = cfg.markups[idx >= 0 ? idx : 0] || 0;
+  const scale = batchSize / cfg.refBatch;
+  const ingredientCost = cfg.refIngredientCost * scale;
+  const overageCost = ingredientCost * (cfg.overagePct/100);
+  const laborCost = cfg.refLaborCost * scale;
+  const preMarkup = ingredientCost + overageCost + laborCost;
+  const markupAmt = preMarkup * (markupPct/100);
+  return { ingredientCost, overageCost, laborCost, markupPct, markupAmt, basePrice: preMarkup + markupAmt };
+}
+
+// ---------------- Render: base price table ----------------
+function renderBaseTable(){
+  const cfg = refConfig();
+  const sizes = currentBatchSizes();
+  let html = '<tr><th>Batch size</th>' + sizes.map(s => `<th>${s} L</th>`).join('') + '</tr>';
+  const rows = [
+    ['Ingredient cost', s => basePriceAt(s,cfg).ingredientCost],
+    ['Overage', s => basePriceAt(s,cfg).overageCost],
+    ['Labor cost', s => basePriceAt(s,cfg).laborCost],
+    ['Markup %', s => basePriceAt(s,cfg).markupPct, true],
+    ['Markup amount', s => basePriceAt(s,cfg).markupAmt],
+    ['Base price', s => basePriceAt(s,cfg).basePrice],
+  ];
+  rows.forEach(([label, fn, isPct], i) => {
+    const strong = i===5 ? ' style="font-weight:800;border-top:2px solid var(--border);"' : '';
+    html += `<tr${strong}><td>${label}</td>` + sizes.map(s => `<td>${isPct ? fn(s).toFixed(1)+'%' : fmtGHS(fn(s))}</td>`).join('') + '</tr>';
+  });
+  document.getElementById('baseTable').innerHTML = html;
+}
+
+// ---------------- Render: extra ingredients table ----------------
+function renderExtraTable(){
+  const sizes = currentBatchSizes();
+  const extras = readExtras();
+  let html = '<tr><th>Ingredient</th>' + sizes.map(s => `<th>${s} L</th>`).join('') + '</tr>';
+  if(extras.length === 0){
+    html += `<tr><td colspan="${sizes.length+1}" style="color:#a39a89;">No extra ingredients added yet.</td></tr>`;
+  } else {
+    extras.forEach(ex => {
+      html += `<tr><td>${ex.name}</td>` + sizes.map(s => `<td>${fmtGHS(ex.refCost * (s/ex.refBatch))}</td>`).join('') + '</tr>';
+    });
+  }
+  document.getElementById('extraTable').innerHTML = html;
+}
+
+// ---------------- Render: yield + packaging options tables ----------------
+function renderYieldAndPackagingTables(){
+  const product = currentProduct();
+  const sizes = currentBatchSizes();
+  let yh = '<tr><th>Fill volume</th>' + sizes.map(s => `<th>${s} L</th>`).join('') + '</tr>';
+  product.fillVolumes.forEach(v => {
+    yh += `<tr><td>${v} ${product.unit}</td>` + sizes.map(s => `<td>${Math.floor((s*1000)/v).toLocaleString()} units</td>`).join('') + '</tr>';
+  });
+  document.getElementById('yieldTable').innerHTML = yh;
+
+  const packOpts = productPackagingOptions(product);
+  const noteEl = document.getElementById('customPackNote');
+  if(packOpts.isCustom){
+    document.getElementById('packagingUnitTable').innerHTML = '';
+    noteEl.style.display = 'block';
+  } else {
+    noteEl.style.display = 'none';
+    let ph = '<tr><th>Packaging type</th><th>Colors</th><th>Available sizes &amp; cost/unit</th></tr>';
+    packOpts.options.forEach(opt => {
+      const def = PACKAGING_TYPES[opt.type];
+      const colorText = opt.type === OWN_PACKAGING ? '—' : def.colors.join(' / ');
+      const sizesText = opt.sizes.map(s => `${s}${product.unit}: ${fmtGHS(getPackCost(opt.type, s, product.unit))}`).join(', ');
+      ph += `<tr><td>${opt.type}</td><td>${colorText}</td><td>${sizesText}</td></tr>`;
+    });
+    document.getElementById('packagingUnitTable').innerHTML = ph;
+  }
+}
+
+// ---------------- Sample calculation selects ----------------
+function populateSampleSelects(){
+  const product = currentProduct();
+  const sizes = currentBatchSizes();
+  const batchSel = document.getElementById('sampleBatch');
+  batchSel.innerHTML = sizes.map(s => `<option value="${s}">${s} L</option>`).join('');
+
+  const packOpts = productPackagingOptions(product);
+  const packSel = document.getElementById('samplePack');
+  const fillSel = document.getElementById('sampleFill');
+  const colorSel = document.getElementById('sampleColor');
+
+  if(packOpts.isCustom){
+    packSel.innerHTML = '<option value="">Custom (see developer notes)</option>';
+    packSel.disabled = true;
+    fillSel.innerHTML = product.fillVolumes.map(v => `<option value="${v}">${v} ${product.unit}</option>`).join('');
+    colorSel.innerHTML = '<option value="">—</option>';
+    colorSel.disabled = true;
+  } else {
+    packSel.disabled = false;
+    packSel.innerHTML = packOpts.options.map(o => `<option value="${o.type}">${o.type}</option>`).join('');
+    updateSampleFillAndColor();
+  }
+
+  const brandSel = document.getElementById('sampleBrand');
+  brandSel.innerHTML = BRAND_OPTIONS.map(b => `<option value="${b}">${b}</option>`).join('');
+
+  renderSampleAddonChecks();
+}
+
+function updateSampleFillAndColor(){
+  const product = currentProduct();
+  const packOpts = productPackagingOptions(product);
+  if(packOpts.isCustom) return;
+  const selectedType = document.getElementById('samplePack').value;
+  const opt = packOpts.options.find(o => o.type === selectedType) || packOpts.options[0];
+  const fillSel = document.getElementById('sampleFill');
+  fillSel.innerHTML = (opt ? opt.sizes : product.fillVolumes).map(v => `<option value="${v}">${v} ${product.unit}</option>`).join('');
+  const colorSel = document.getElementById('sampleColor');
+  colorSel.disabled = false;
+  if(opt && opt.type === OWN_PACKAGING){
+    colorSel.innerHTML = '<option value="">—</option>';
+    colorSel.disabled = true;
+  } else {
+    const colors = opt ? PACKAGING_TYPES[opt.type].colors : [];
+    colorSel.innerHTML = colors.map(c => `<option value="${c}">${c}</option>`).join('');
+  }
+}
+document.getElementById('samplePack').addEventListener('change', () => { updateSampleFillAndColor(); renderSample(); });
+
+function renderSampleAddonChecks(){
+  const extras = readExtras();
+  const container = document.getElementById('sampleAddonChecks');
+  container.innerHTML = '';
+  if(extras.length === 0){
+    container.innerHTML = '<p class="hint">No add-ons defined yet.</p>';
+    return;
+  }
+  extras.forEach(ex => {
+    const label = document.createElement('label');
+    label.style.cssText = 'display:inline-flex;align-items:center;gap:6px;margin:0 14px 8px 0;font-size:12.8px;';
+    label.innerHTML = `<input type="checkbox" class="sample-addon-check" data-name="${escapeAttr(ex.name)}" style="width:auto;" /> ${ex.name}`;
+    label.querySelector('input').addEventListener('change', renderSample);
+    container.appendChild(label);
+  });
+}
+
+function renderSample(){
+  const cfg = refConfig();
+  const product = currentProduct();
+  const packOpts = productPackagingOptions(product);
+  const batchSize = Number(document.getElementById('sampleBatch').value) || currentBatchSizes()[0];
+  const fillVolume = Number(document.getElementById('sampleFill').value) || product.fillVolumes[0];
+  const packName = document.getElementById('samplePack').value;
+  const brandName = document.getElementById('sampleBrand').value;
+  const rate = Number(exchangeRateEl.value) || 0;
+
+  const base = basePriceAt(batchSize, cfg);
+
+  const selectedNames = Array.from(document.querySelectorAll('.sample-addon-check:checked')).map(el => el.dataset.name);
+  const extras = readExtras().filter(ex => selectedNames.includes(ex.name));
+  const extrasTotal = extras.reduce((s,ex) => s + ex.refCost * (batchSize/ex.refBatch), 0);
+
+  const yieldUnits = (batchSize*1000) / fillVolume;
+  const packagingPerUnit = packOpts.isCustom ? 0 : getPackCost(packName, fillVolume, product.unit);
+  const packagingTotal = packagingPerUnit * yieldUnits;
+
+  const brandPrices = loadBranding();
+  const brandingPerUnit = Number(brandPrices[brandName]) || 0;
+  const brandingTotal = brandingPerUnit * yieldUnits;
+
+  const total = base.basePrice + extrasTotal + packagingTotal + brandingTotal;
+  const perUnit = yieldUnits > 0 ? total / yieldUnits : 0;
+
+  document.getElementById('sampleTotal').textContent = fmtGHS(total);
+  document.getElementById('sampleSub').textContent = `${product.name} — ${batchSize} L, ${fillVolume}${product.unit} fill, ~${Math.floor(yieldUnits).toLocaleString()} units, ${base.markupPct.toFixed(1)}% markup, ${selectedNames.length} add-on${selectedNames.length===1?'':'s'} selected`;
+  document.getElementById('sampleUnit').textContent = fmtGHS(perUnit) + ' / unit';
+  document.getElementById('sampleUsd').textContent = rate > 0 ? `${fmtUSD(total/rate)} total · ${fmtUSD(perUnit/rate)} / unit` : '';
+}
+
+// ---------------- Wiring ----------------
+function onProductChange(){
+  populateRefBatchSelect();
+  populateSampleSelects();
+  loadCurrentDevNotes();
+  renderAll();
+}
+function renderAll(){
+  renderBaseTable();
+  renderExtraTable();
+  renderYieldAndPackagingTables();
+  populateSampleSelects();
+  renderSample();
+}
+
+['refBatchSize','refIngredientCost','refLaborCost','overagePercent'].forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener('input', persistCurrentProductRef);
+  el.addEventListener('change', () => { persistCurrentProductRef(); renderAll(); });
+});
+['sampleBatch','sampleFill','sampleColor','sampleBrand'].forEach(id => {
+  document.getElementById(id).addEventListener('change', renderSample);
+});
+
+populateSampleSelects();
+renderAll();
+
+// ---------------- History ----------------
+const HISTORY_KEY = 'instabrand_be_history_v2';
+function loadHistory(){ try{ return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; }catch(e){ return []; } }
+function saveHistoryList(list){ localStorage.setItem(HISTORY_KEY, JSON.stringify(list)); }
+function readFullState(){
+  return {
+    id: nextId(), savedAt: new Date().toISOString(),
+    productName: currentProduct().name + ' — ' + categorySelect.value,
+    category: categorySelect.value, product: productSelect.value,
+    ref: {
+      refBatchSize: document.getElementById('refBatchSize').value,
+      refIngredientCost: document.getElementById('refIngredientCost').value,
+      refLaborCost: document.getElementById('refLaborCost').value,
+      overagePercent: document.getElementById('overagePercent').value,
+      markups: readMarkupLadder(),
+    },
+  };
+}
+function applyState(snap){
+  categorySelect.value = snap.category; populateProducts();
+  productSelect.value = snap.product; populateRefBatchSelect();
+  document.getElementById('refBatchSize').value = snap.ref.refBatchSize;
+  document.getElementById('refIngredientCost').value = snap.ref.refIngredientCost;
+  document.getElementById('refLaborCost').value = snap.ref.refLaborCost;
+  document.getElementById('overagePercent').value = snap.ref.overagePercent;
+  renderMarkupLadderInputs(snap.ref.markups || DEFAULT_MARKUP_LADDER);
+  persistCurrentProductRef();
+  document.getElementById('historyPanel').style.display = 'none';
+  onProductChange();
+}
+function refreshHistoryUI(){
+  const list = loadHistory();
+  document.getElementById('historyCount').textContent = list.length;
+  const container = document.getElementById('historyList');
+  container.innerHTML = '';
+  if(list.length === 0){ container.innerHTML = '<p class="hint">Nothing saved yet.</p>'; return; }
+  [...list].reverse().forEach(snap => {
+    const item = document.createElement('div');
+    item.className = 'history-item';
+    item.innerHTML = `<div><div class="history-name">${snap.productName}</div><div class="history-date">${new Date(snap.savedAt).toLocaleString()}</div></div><button class="link-btn">Load</button>`;
+    item.querySelector('button').addEventListener('click', () => applyState(snap));
+    container.appendChild(item);
+  });
+}
+document.getElementById('saveHistoryBtn').addEventListener('click', () => {
+  const snap = readFullState();
+  const list = loadHistory(); list.push(snap); saveHistoryList(list);
+  refreshHistoryUI();
+  const status = document.getElementById('statusMsg');
+  status.textContent = 'Saved to history';
+  setTimeout(() => status.textContent = '', 2500);
+});
+document.getElementById('historyToggleBtn').addEventListener('click', () => {
+  const panel = document.getElementById('historyPanel');
+  panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+  if(panel.style.display === 'block') refreshHistoryUI();
+});
+document.getElementById('printBtn').addEventListener('click', () => window.print());
+
+// ---------------- Developer notes document ----------------
+function dv(id){ return document.getElementById(id).value || ''; }
+function docRow(label, value){ return value ? `<div class="doc-row"><div class="k">${label}</div><div class="v">${value}</div></div>` : ''; }
+
+function buildDevNotesDoc(){
+  const product = currentProduct();
+  const cfg = refConfig();
+  const sizes = currentBatchSizes();
+
+  document.getElementById('docTitle').textContent = product.name;
+  document.getElementById('docSub').textContent = `${categorySelect.value} — Product Development & Pricing Sheet — Generated ${new Date().toLocaleDateString()}`;
+
+  let html = '';
+
+  html += `<div class="doc-section"><div class="doc-section-title">1–2. Category &amp; Product Information</div>`;
+  html += docRow('Category', categorySelect.value);
+  html += docRow('Product name', product.name);
+  html += docRow('Product type', dv('devProductType'));
+  html += docRow('Target user', dv('devTargetUser'));
+  html += docRow('Description', dv('devDescription'));
+  html += docRow('Key benefits', dv('devBenefits'));
+  html += `</div>`;
+
+  html += `<div class="doc-section"><div class="doc-section-title">3. Ingredients</div>`;
+  html += docRow('INCI list', dv('devIngredients'));
+  html += docRow('Fragrance / flavor', dv('devFragrance'));
+  html += docRow('Colour', dv('devColour'));
+  html += docRow('Preservative system', dv('devPreservative'));
+  html += docRow('Other notes', dv('devIngredientNotes'));
+  html += `</div>`;
+
+  const extras = readExtras();
+  html += `<div class="doc-section"><div class="doc-section-title">4. Available Add-Ons</div>`;
+  if(extras.length){
+    html += `<table class="doc-table"><tr><th>Add-on</th><th>Purpose/Benefit</th><th>Reference cost</th></tr>`;
+    extras.forEach(ex => {
+      html += `<tr><td>${ex.name}</td><td>${ex.purpose||'—'}</td><td>${fmtGHS(ex.refCost)} at ${ex.refBatch} L (scales with batch size)</td></tr>`;
+    });
+    html += `</table>`;
+  } else {
+    html += `<p style="font-size:12.5px;color:#a39a89;">No add-ons defined.</p>`;
+  }
+  html += docRow('Add-on notes', dv('devAddonNotes'));
+  html += `</div>`;
+
+  html += `<div class="doc-section"><div class="doc-section-title">5. Reference Batch &amp; Base Cost</div>`;
+  html += docRow('Available batch sizes', sizes.map(s => s+' L').join(', '));
+  html += docRow('Reference batch size', cfg.refBatch + ' L');
+  html += docRow('Ingredient cost at reference', fmtGHS(cfg.refIngredientCost));
+  html += docRow('Labor cost at reference', fmtGHS(cfg.refLaborCost));
+  html += docRow('Overage %', cfg.overagePct + '%');
+  html += `<table class="doc-table"><tr><th>Batch size</th>${sizes.map(s=>`<th>${s} L</th>`).join('')}</tr>`;
+  html += `<tr><td>Markup %</td>${sizes.map((s,i)=>`<td>${cfg.markups[i]}%</td>`).join('')}</tr></table>`;
+  html += `</div>`;
+
+  html += `<div class="doc-section"><div class="doc-section-title">6. Packaging</div>`;
+  html += docRow('Packaging material', dv('devPackagingMaterial'));
+  html += docRow('Available fill volumes', product.fillVolumes.map(v => v+product.unit).join(', '));
+  const packOpts = productPackagingOptions(product);
+  if(packOpts.isCustom){
+    html += `<p style="font-size:12.5px;color:#a39a89;">Custom packaging — no catalog pricing. See packaging notes below.</p>`;
+  } else {
+    html += `<table class="doc-table"><tr><th>Packaging type</th><th>Colors</th><th>Sizes &amp; cost/unit</th></tr>`;
+    packOpts.options.forEach(opt => {
+      const def = PACKAGING_TYPES[opt.type];
+      const colorText = opt.type === OWN_PACKAGING ? '—' : def.colors.join(' / ');
+      const sizesText = opt.sizes.map(s => `${s}${product.unit}: ${fmtGHS(getPackCost(opt.type, s, product.unit))}`).join(', ');
+      html += `<tr><td>${opt.type}</td><td>${colorText}</td><td>${sizesText}</td></tr>`;
+    });
+    html += `</table>`;
+  }
+  html += docRow('Packaging notes', dv('devPackagingNotes'));
+  html += `</div>`;
+
+  html += `<div class="doc-section"><div class="doc-section-title">7. Branding &amp; Labeling</div>`;
+  html += docRow('Label type', dv('devLabelType'));
+  html += docRow('Label size', dv('devLabelSize'));
+  html += docRow('Label material', dv('devLabelMaterial'));
+  const brandPrices = loadBranding();
+  html += `<table class="doc-table"><tr><th>Option</th><th>Cost per unit</th></tr>`;
+  [...BRAND_OPTIONS,'Individual boxing'].forEach(name => {
+    html += `<tr><td>${name}</td><td>${fmtGHS(Number(brandPrices[name])||0)}</td></tr>`;
+  });
+  html += `</table></div>`;
+
+  html += `<div class="doc-section"><div class="doc-section-title">8. Production Notes</div>`;
+  html += docRow('Manufacturing time', dv('devMfgTime'));
+  html += docRow('Filling/packaging requirements', dv('devFillingReq'));
+  html += docRow('Storage requirements', dv('devStorage'));
+  html += docRow('Shelf life', dv('devShelfLife'));
+  html += docRow('Special production instructions', dv('devSpecialInstructions'));
+  html += `</div>`;
+
+  html += `<div class="doc-section"><div class="doc-section-title">9. Regulatory &amp; Quality Notes</div>`;
+  html += docRow('FDA status', dv('devFDAStatus'));
+  html += docRow('Product registration required', dv('devRegRequired'));
+  html += docRow('Required testing', dv('devRequiredTesting'));
+  html += docRow('Stability testing', dv('devStabilityTesting'));
+  html += docRow('Microbiological testing', dv('devMicroTesting'));
+  html += docRow('Other regulatory notes', dv('devRegNotes'));
+  html += `</div>`;
+
+  html += `<div class="doc-section"><div class="doc-section-title">10. Pricing Notes</div>`;
+  html += docRow('Recommended wholesale price', dv('devWholesale') ? fmtGHS(Number(dv('devWholesale'))) : '');
+  html += docRow('Recommended retail price', dv('devRetail') ? fmtGHS(Number(dv('devRetail'))) : '');
+  html += docRow('Minimum order quantity', dv('devMOQ'));
+  html += docRow('Price notes', dv('devPriceNotes'));
+  html += `<p style="font-size:11.5px;color:#a39a89;font-style:italic;margin-top:8px;">Full batch-size price matrix is provided separately via the InstaBrand Pricing Data Generator output.</p>`;
+  html += `</div>`;
+
+  html += `<div class="doc-section"><div class="doc-section-title">11. Status</div>`;
+  html += docRow('Development status', dv('devStatus'));
+  html += docRow('Formula version', dv('devFormulaVersion'));
+  html += docRow('Date created', dv('devDateCreated'));
+  html += docRow('Last updated', dv('devDateUpdated'));
+  html += docRow('Additional notes', dv('devAdditionalNotes'));
+  html += `</div>`;
+
+  document.getElementById('docBody').innerHTML = html;
+}
+
+document.getElementById('genDevNotesBtn').addEventListener('click', () => {
+  buildDevNotesDoc();
+  document.body.classList.add('show-devnotes-print');
+  window.print();
+});
+window.addEventListener('afterprint', () => { document.body.classList.remove('show-devnotes-print'); });
+
+refreshHistoryUI();
+</script>
+</body>
+</html>

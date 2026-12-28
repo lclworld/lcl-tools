@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Inventory has moved to LULA</title>
+<meta name="theme-color" content="#FBF8EF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17130F" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json?v=moved">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Urbanist:wght@400;500;600;700;800&display=swap">
+<style>
+/* "Moved to LULA" notice, in the LCL app look. */
+:root {
+  --bg: #FBF8EF; --card: #FFFFFF; --fg: #17130F; --brown: #5B4239;
+  --border: rgba(91,66,57,0.16); --orange: #FF914D; --yellow: #FFDE59; --on-yellow: #17130F;
+  --shadow: 0 6px 20px rgba(23,19,15,0.07);
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-body: "Urbanist", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #17130F; --card: #221C17; --fg: #FBF8EF; --brown: #C9B3A8; --border: rgba(251,248,239,0.12); --shadow: 0 6px 20px rgba(0,0,0,0.35); color-scheme: dark; }
+}
+:root[data-theme="dark"] { --bg: #17130F; --card: #221C17; --fg: #FBF8EF; --brown: #C9B3A8; --border: rgba(251,248,239,0.12); --shadow: 0 6px 20px rgba(0,0,0,0.35); color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--bg); color: var(--fg); font-family: var(--font-body); line-height: 1.55; padding: 24px 16px; }
+.card { width: 100%; max-width: 460px; background: var(--card); border: 1px solid var(--border); border-radius: 20px; box-shadow: var(--shadow); padding: 28px 22px; text-align: center; }
+.mark { height: 44px; width: 44px; margin: 0 auto 16px; border-radius: 12px; background: var(--fg); color: var(--bg); display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
+.app { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--brown); }
+h1 { font-family: var(--font-display); font-weight: 800; font-size: 1.7rem; line-height: 1.15; margin: 6px 0 10px; text-wrap: balance; }
+h1 span { color: var(--orange); font-style: italic; }
+p { margin: 0 0 12px; color: var(--brown); font-size: 0.95rem; }
+.btn { display: block; width: 100%; margin-top: 16px; padding: 14px; border-radius: 12px; font: inherit; font-weight: 800; font-size: 1rem; text-decoration: none; cursor: pointer; border: 1.5px solid var(--orange); background: var(--orange); color: #17130F; }
+.btn.dark { background: transparent; color: var(--on-yellow); border-color: var(--on-yellow); }
+.btn:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+.warn { margin-top: 18px; padding: 14px 16px; background: var(--yellow); color: var(--on-yellow); border-radius: 14px; text-align: left; font-size: 0.88rem; }
+.warn p { color: var(--on-yellow); margin: 0; }
+.small { margin-top: 16px; font-size: 0.78rem; }
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="mark">L</div>
+  <div class="app">LCL Inventory</div>
+  <h1>We've moved to <span>LULA</span></h1>
+  <p>Inventory is closed. Everything you used to do here now happens in LULA.</p>
+  <a class="btn" id="lulaBtn" hidden target="_blank" rel="noopener">Open LULA</a>
+  <div class="warn" id="unsent" hidden>
+    <p><b>This device still has <span id="unsentCount"></span> that never reached the Google Sheet.</b> Download them and send the file to the manager, so nothing is lost.</p>
+    <button class="btn dark" id="downloadBtn" type="button">Download unsent changes</button>
+  </div>
+  <p class="small">Records already saved are safe in the Google Sheet.</p>
+</main>
+<script>
+// Paste LULA's web address here to show an "Open LULA" button.
+var LULA_URL = "";
+// Device storage that may hold changes this app never sent to its Sheet.
+var QUEUE_KEYS = ["lcl_inv_queue_v1", "lcl_inv_count_queue_v1"];
+
+if (LULA_URL) {
+  var lula = document.getElementById("lulaBtn");
+  lula.href = LULA_URL;
+  lula.hidden = false;
+}
+
+var unsent = {}, total = 0;
+QUEUE_KEYS.forEach(function (key) {
+  try {
+    var items = JSON.parse(localStorage.getItem(key) || "[]");
+    if (Array.isArray(items) && items.length) { unsent[key] = items; total += items.length; }
+  } catch (e) {}
+});
+if (total) {
+  document.getElementById("unsentCount").textContent = total === 1 ? "1 change" : total + " changes";
+  document.getElementById("unsent").hidden = false;
+  document.getElementById("downloadBtn").addEventListener("click", function () {
+    var blob = new Blob([JSON.stringify({ app: "Inventory", savedAt: new Date().toISOString(), unsent: unsent }, null, 2)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "inventory-unsent-changes.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  });
+}
+
+// Retire the old app's offline copy so this notice is what every device sees.
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.getRegistrations().then(function (regs) {
+    regs.forEach(function (r) { if (location.href.indexOf(r.scope) === 0) r.unregister(); });
+  }).catch(function () {});
+}
+if (window.caches) {
+  caches.keys().then(function (keys) { keys.forEach(function (k) { caches.delete(k); }); }).catch(function () {});
+}
+</script>
+</body>
+</html>

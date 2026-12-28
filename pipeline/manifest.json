@@ -1,0 +1,9 @@
+{
+  "name": "LCL Client Pipeline",
+  "short_name": "Pipeline",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FBF8EF",
+  "theme_color": "#FBF8EF",
+  "icons": [{ "src": "../gateway/icon.png", "sizes": "512x512", "type": "image/png" }]
+}
