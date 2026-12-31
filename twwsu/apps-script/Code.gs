@@ -106,6 +106,10 @@ function syncTab_(name, sent) {
     at[key] = at[key] || -1;
     row.changed = true;
   });
+  // A Sheet tab has a fixed size, so make room before writing past its edge.
+  var needRows = sh.getLastRow() + fresh.length, needCols = head.length;
+  if (needRows > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), needRows - sh.getMaxRows() + 200);
+  if (needCols > sh.getMaxColumns()) sh.insertColumnsAfter(sh.getMaxColumns(), needCols - sh.getMaxColumns());
   if (grew) sh.getRange(1, 1, 1, head.length).setValues([head]);
   // The leading apostrophe keeps dates, times and notes as plain text, never a formula.
   function line(key) {
