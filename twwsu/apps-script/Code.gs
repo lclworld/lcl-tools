@@ -17,7 +17,7 @@ var TABS = { // the app's own tabs (Days, Taps, Settings...) are made the first 
 
 function doGet(e) {
   var action = (e && e.parameter && e.parameter.action) || '';
-  if (action === 'config') return json_({ status: 'ok', clientId: prop_('OAUTH_CLIENT_ID') || '' });
+  if (action === 'config') return json_({ status: 'ok', clientId: clientId_() });
   if (action === 'ping') return json_({ status: 'ok', message: 'TWWSU is running' });
   return json_({ status: 'error', message: 'Unknown action' });
 }
@@ -40,7 +40,7 @@ function doPost(e) {
 // ---------------------------------------------------------------- sign in
 
 function signIn_(body) {
-  var clientId = prop_('OAUTH_CLIENT_ID');
+  var clientId = clientId_();
   var owner = String(prop_('OWNER_EMAIL') || '').trim().toLowerCase();
   if (!clientId || !owner) return { status: 'error', message: 'The script is not set up yet.' };
   var res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(body.idToken || ''),
@@ -129,7 +129,20 @@ function sheet_(name) {
   return sh;
 }
 function text_(v) { return v instanceof Date ? Utilities.formatDate(v, 'Africa/Accra', 'yyyy-MM-dd') : String(v == null ? '' : v); }
-function prop_(k) { return PropertiesService.getScriptProperties().getProperty(k); }
+// Private values come from Script Properties, or from a second file named Private
+// that exists only in the Apps Script project, never in GitHub.
+function prop_(k) {
+  return PropertiesService.getScriptProperties().getProperty(k) || (typeof PRIVATE !== 'undefined' && PRIVATE[k]) || null;
+}
+// The Google Client ID is shared with the CEO Hub. If it is not set here, it is
+// read once from the Hub's public config and remembered.
+function clientId_() {
+  var id = prop_('OAUTH_CLIENT_ID');
+  if (id || !prop_('CLIENT_ID_FROM')) return id || '';
+  id = JSON.parse(UrlFetchApp.fetch(prop_('CLIENT_ID_FROM') + '?action=config').getContentText()).clientId || '';
+  if (id) PropertiesService.getScriptProperties().setProperty('OAUTH_CLIENT_ID', id);
+  return id;
+}
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function hash_(s) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s)
@@ -139,8 +152,7 @@ function hash_(s) {
 // Run once from the editor. Makes the private Sheet and asks for permission.
 function setup() {
   var props = PropertiesService.getScriptProperties();
-  if (!props.getProperty('SHEET_ID')) props.setProperty('SHEET_ID', SpreadsheetApp.create('TWWSU').getId());
+  if (!prop_('SHEET_ID')) props.setProperty('SHEET_ID', SpreadsheetApp.create('TWWSU').getId());
   Object.keys(TABS).forEach(function (n) { sheet_(n); });
-  var missing = ['OWNER_EMAIL', 'OAUTH_CLIENT_ID'].filter(function (k) { return !props.getProperty(k); });
-  Logger.log(missing.length ? 'Still to add in Script Properties: ' + missing.join(', ') : 'All set. Now deploy.');
+  Logger.log(prop_('OWNER_EMAIL') && clientId_() ? 'All set.' : 'Still to add in Script Properties: OWNER_EMAIL and OAUTH_CLIENT_ID');
 }
