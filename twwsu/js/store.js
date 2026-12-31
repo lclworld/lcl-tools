@@ -8,42 +8,66 @@ window.Store = (function () {
   const write = (k, v) => { try { localStorage.setItem("twwsu_" + k, JSON.stringify(v)); return true; } catch (e) { S.status = "full"; return false; } };
   const drop = (k) => { try { localStorage.removeItem("twwsu_" + k); } catch (e) {} };
 
-  const S = { days: {}, status: "idle", onchange: () => {} };
+  /* Each table is { key: { ...values, updated } } and becomes one tab in the Sheet.
+     Days, Taps and Mornings use the date as the key. */
+  const TABLES = ["Days", "Taps", "Mornings", "Settings"];
+  const S = { t: {}, status: "idle", onchange: () => {} };
+  const plain = (v) => {
+    const o = { updated: Number(v.updated) || 0 };
+    Object.keys(v).slice(0, 40).forEach((k) => { if (k !== "updated" && /^[a-z]\w{0,30}$/i.test(k)) o[k] = String(v[k] == null ? "" : v[k]).slice(0, 2000); });
+    return o;
+  };
+  const clean = (n, k, v) => !v || typeof v !== "object" ? null : n === "Days" ? Days.clean(k, v)
+    : (n === "Settings" ? /^\w{1,40}$/.test(k) && !(k in {}) : Days.isDate(k)) ? plain(v) : null;
+
   // Read again before every write, so two open tabs never undo each other.
-  const load = () => { S.days = read("days", {}); };
+  const load = () => {
+    TABLES.forEach((n) => { S.t[n] = read(n, {}); });
+    const first = read("days", null); // from the first version of the app
+    if (first) { Days.merge(S.t.Days, first); if (write("Days", S.t.Days)) { write("dirty", { Days: Object.keys(S.t.Days) }); drop("days"); } }
+    S.days = S.t.Days;
+  };
+  const dirty = () => { const d = read("dirty", {}); return Array.isArray(d) ? { Days: d } : d; };
   load();
-  const dirty = () => read("dirty", []);
 
   S.hasHub = !!HUB;
   S.signedIn = () => !!read("token", "");
-  S.waiting = () => dirty().length;
+  S.waiting = () => Object.values(dirty()).reduce((a, l) => a + l.length, 0);
   S.lastSync = () => read("lastSync", 0);
 
-  // changes: { date: { type?, note?, church? } }. Returns what was there before, for Undo.
-  S.save = (changes) => {
+  // put("Days", { "2027-06-09": { type: "off" } }) changes only what it names.
+  // It returns what was there before, for Undo.
+  S.put = (n, changes) => {
     load();
-    const before = {}, list = new Set(dirty());
-    Object.keys(changes).forEach((d) => {
-      const old = S.days[d] || { type: "", note: "", church: false, updated: 0 };
-      before[d] = { type: old.type, note: old.note, church: old.church };
-      S.days[d] = Object.assign({}, old, changes[d], { updated: Math.max(Date.now(), old.updated + 1) });
-      list.add(d);
+    const before = {}, d = dirty(), list = new Set(d[n] || []);
+    Object.keys(changes).forEach((k) => {
+      const old = S.t[n][k] || (n === "Days" ? { type: "", note: "", church: false, updated: 0 } : { updated: 0 });
+      before[k] = {};
+      Object.keys(changes[k]).forEach((f) => { before[k][f] = old[f] === undefined ? "" : old[f]; });
+      S.t[n][k] = Object.assign({}, old, changes[k], { updated: Math.max(Date.now(), old.updated + 1) });
+      list.add(k);
     });
-    const ok = write("days", S.days) && write("dirty", [...list]);
+    d[n] = [...list];
+    const ok = write(n, S.t[n]) && write("dirty", d);
     S.onchange();
     if (ok) later();
     return before;
   };
 
-  // Backup files. Bringing one in keeps any date the file does not mention.
-  S.backup = () => { load(); return JSON.stringify({ app: "TWWSU", version: 1, days: S.days }, null, 1); };
+  // Backup files. Bringing one in keeps anything the file does not mention.
+  S.backup = () => { load(); return JSON.stringify({ app: "TWWSU", version: 2, tables: S.t }, null, 1); };
   S.restore = (text) => {
     let f; try { f = JSON.parse(text); } catch (e) { throw new Error("That file could not be read."); }
-    if (!f || f.app !== "TWWSU" || !f.days) throw new Error("That is not a TWWSU file.");
-    const changes = {};
-    Object.keys(f.days).forEach((d) => { const v = Days.clean(d, f.days[d]); if (v) changes[d] = { type: v.type, note: v.note, church: v.church }; });
-    S.save(changes);
-    return Object.keys(changes).length;
+    if (!f || f.app !== "TWWSU" || !(f.tables || f.days)) throw new Error("That is not a TWWSU file.");
+    const tables = f.tables || { Days: f.days };
+    let count = 0;
+    TABLES.forEach((n) => {
+      const changes = {};
+      Object.keys(tables[n] || {}).forEach((k) => { const v = clean(n, k, tables[n][k]); if (v) { delete v.updated; changes[k] = v; } });
+      if (n === "Days") count = Object.keys(changes).length;
+      if (Object.keys(changes).length) S.put(n, changes);
+    });
+    return count;
   };
 
   // ------------------------------------------------------------- Google Sheet
@@ -68,16 +92,25 @@ window.Store = (function () {
     running = true; again = false; S.status = "syncing"; S.onchange();
     try {
       load();
-      const sent = {};
-      dirty().forEach((d) => { if (S.days[d]) sent[d] = S.days[d]; });
-      const out = await call("sync", { days: sent });
+      const sent = {}, was = dirty();
+      TABLES.forEach((n) => { sent[n] = {}; (was[n] || []).forEach((k) => { if (S.t[n][k]) sent[n][k] = S.t[n][k]; }); });
+      const out = await call("sync", { tables: sent });
       if (out.status !== "ok") {
         if (out.code === "SIGNIN") drop("token");
         S.status = out.code === "SIGNIN" ? "signin" : "error";
       } else {
         load(); // she may have tapped something while we waited
-        write("dirty", dirty().filter((d) => !sent[d] || S.days[d].updated !== sent[d].updated));
-        if (Days.merge(S.days, out.days || {})) write("days", S.days);
+        const left = dirty(), got = out.tables || {};
+        TABLES.forEach((n) => {
+          left[n] = (left[n] || []).filter((k) => !sent[n][k] || S.t[n][k].updated !== sent[n][k].updated);
+          let changed = false;
+          Object.keys(got[n] || {}).forEach((k) => {
+            const v = clean(n, k, got[n][k]);
+            if (v && v.updated > ((S.t[n][k] && S.t[n][k].updated) || 0)) { S.t[n][k] = v; changed = true; }
+          });
+          if (changed) write(n, S.t[n]);
+        });
+        write("dirty", left);
         write("lastSync", Date.now());
         S.status = "idle";
       }
@@ -92,14 +125,14 @@ window.Store = (function () {
     if (out.status !== "ok") throw new Error(out.message || "Sign in did not work. Try again.");
     // First time on this device: send everything already saved here.
     load();
-    write("token", out.token); write("dirty", Object.keys(S.days));
+    write("token", out.token); write("dirty", Object.fromEntries(TABLES.map((n) => [n, Object.keys(S.t[n])])));
     S.status = "idle";
     return S.sync();
   };
   S.signOut = async () => { try { await call("signOut", {}); } catch (e) {} drop("token"); S.status = "idle"; S.onchange(); };
 
   window.addEventListener("online", S.sync);
-  window.addEventListener("storage", (e) => { if (e.key === "twwsu_days") { load(); S.onchange(); } });
+  window.addEventListener("storage", (e) => { if (TABLES.some((n) => e.key === "twwsu_" + n)) { load(); S.onchange(); } });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { load(); S.onchange(); S.sync(); } });
   return S;
 })();

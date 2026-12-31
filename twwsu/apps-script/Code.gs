@@ -11,8 +11,7 @@
  */
 
 var DEVICE_DAYS = 180; // a signed in device is remembered this long
-var TABS = {
-  'Days': ['DATE', 'TYPE', 'NOTE', 'CHURCH', 'UPDATED'],
+var TABS = { // the app's own tabs (Days, Taps, Settings...) are made the first time they are needed
   'Devices': ['TOKEN HASH', 'DEVICE', 'CREATED', 'EXPIRES']
 };
 
@@ -67,31 +66,57 @@ function findDevice_(token) {
 
 // ---------------------------------------------------------------- saving
 
-// Takes the days changed on one device and returns every day.
-// The newest change to a date wins, so sending the same thing twice is safe.
+// Takes { tab: { key: { field: value, updated } } } and returns every row of
+// those tabs. The newest change to a row wins, so sending twice is safe.
+// A field the tab has not seen before becomes a new column, so new parts of the
+// app do not need a new version of this script.
 function sync_(body) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    var sh = sheet_('Days'), values = sh.getDataRange().getValues(), at = {}, days = {};
-    for (var i = 1; i < values.length; i++) {
-      var d = text_(values[i][0]);
-      if (!d) continue;
-      at[d] = i + 1;
-      days[d] = { type: text_(values[i][1]), note: text_(values[i][2]), church: text_(values[i][3]) === 'yes', updated: Number(values[i][4]) || 0 };
-    }
-    var sent = body.days || {}, fresh = [];
-    Object.keys(sent).forEach(function (d) {
-      var v = sent[d];
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !v || !(Number(v.updated) > (days[d] ? days[d].updated : 0))) return;
-      days[d] = { type: String(v.type || '').slice(0, 20), note: String(v.note || '').slice(0, 300), church: v.church === true, updated: Number(v.updated) };
-      // The leading apostrophe keeps dates and notes as plain text, never a formula.
-      var line = ["'" + d, "'" + days[d].type, "'" + days[d].note, days[d].church ? 'yes' : '', days[d].updated];
-      if (at[d]) sh.getRange(at[d], 1, 1, 5).setValues([line]); else fresh.push(line);
+    var sent = body.tables || {}, out = {};
+    Object.keys(sent).slice(0, 20).forEach(function (name) {
+      if (/^[A-Z][A-Za-z ]{1,30}$/.test(name) && !TABS[name]) out[name] = syncTab_(name, sent[name] || {});
     });
-    if (fresh.length) sh.getRange(sh.getLastRow() + 1, 1, fresh.length, 5).setValues(fresh);
-    return { status: 'ok', days: days };
+    return { status: 'ok', tables: out };
   } finally { lock.releaseLock(); }
+}
+
+function syncTab_(name, sent) {
+  var sh = sheet_(name), values = sh.getDataRange().getValues();
+  var head = values[0].map(String), at = {}, rows = {}, fresh = [], grew = false;
+  for (var i = 1; i < values.length; i++) {
+    var key = text_(values[i][0]);
+    if (!key) continue;
+    at[key] = i + 1;
+    rows[key] = { updated: Number(values[i][1]) || 0 };
+    for (var c = 2; c < head.length; c++) if (head[c]) rows[key][head[c]] = text_(values[i][c]);
+  }
+  Object.keys(sent).forEach(function (key) {
+    var v = sent[key];
+    if (key.length > 60 || !v || !(Number(v.updated) > (rows[key] ? rows[key].updated : 0))) return;
+    var row = { updated: Number(v.updated) };
+    Object.keys(v).slice(0, 40).forEach(function (f) {
+      if (f === 'updated' || !/^[A-Za-z]\w{0,30}$/.test(f)) return;
+      if (head.indexOf(f, 2) < 0) { head.push(f); grew = true; }
+      row[f] = v[f] === true ? 'yes' : v[f] === false || v[f] == null ? '' : String(v[f]).slice(0, 2000);
+    });
+    rows[key] = row;
+    if (!at[key]) fresh.push(key);
+    at[key] = at[key] || -1;
+    row.changed = true;
+  });
+  if (grew) sh.getRange(1, 1, 1, head.length).setValues([head]);
+  // The leading apostrophe keeps dates, times and notes as plain text, never a formula.
+  function line(key) {
+    return head.map(function (f, c) { return c === 0 ? "'" + key : c === 1 ? rows[key].updated : rows[key][f] ? "'" + rows[key][f] : ''; });
+  }
+  Object.keys(rows).forEach(function (key) {
+    if (rows[key].changed && at[key] > 0) sh.getRange(at[key], 1, 1, head.length).setValues([line(key)]);
+  });
+  if (fresh.length) sh.getRange(sh.getLastRow() + 1, 1, fresh.length, head.length).setValues(fresh.map(line));
+  Object.keys(rows).forEach(function (key) { delete rows[key].changed; });
+  return rows;
 }
 
 // ---------------------------------------------------------------- helpers
@@ -100,7 +125,7 @@ function sheet_(name) {
   var id = prop_('SHEET_ID');
   if (!id) throw new Error('Run setup once in the Apps Script editor.');
   var ss = SpreadsheetApp.openById(id), sh = ss.getSheetByName(name);
-  if (!sh) { sh = ss.insertSheet(name); sh.appendRow(TABS[name]); sh.setFrozenRows(1); }
+  if (!sh) { sh = ss.insertSheet(name); sh.appendRow(TABS[name] || ['KEY', 'UPDATED']); sh.setFrozenRows(1); }
   return sh;
 }
 function text_(v) { return v instanceof Date ? Utilities.formatDate(v, 'Africa/Accra', 'yyyy-MM-dd') : String(v == null ? '' : v); }
