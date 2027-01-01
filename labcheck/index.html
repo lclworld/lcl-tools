@@ -126,7 +126,7 @@ add("printer","Printer","Not functioning","Repair","fix","Me","first");
 add("router","Router","Not functioning","Repair","fix","Me","first");
 add("artcard","Art card for production table","It has been removed","Replace","buy","Me","later");
 add("fan","Production room fan","Not functioning well","Repair","fix","Me","next");
-const P=["printer","labelpaper"];
+const P=["newlabel"];
 [["Propanediol"],["Euxyl PE 9010"],["Hydrolyzed Milk Protein"],["Sea Buckthorn"],["Zinc Pyrithione"],["FG Tocopherol Acetate",1],["Liquid Crothix",1],["Sweet Almond Oil"],["Isoamyl Laurate",1],["Caprylic/Capric Triglyceride",1],["Coconut Oil"],["Cetearyl Alcohol"]].forEach(([n,low],i)=>{
   add("lab"+i,n,"Faded label","Print new label","label","Dorcas","next",P);
   if(low)add("low"+i,n,"Almost finished","Restock","buy","Me","next");
@@ -155,6 +155,37 @@ add("dates","Client reach out dates","6 clients not verified in the chats, named
 add("glitch","Client Pipeline file upload","Glitch when uploading client files","Fix the glitch","fix","Me","next");
 add("entry","Client details on the Client Pipeline","Assigned but not completed","Finish entering details","client","Dorcas","next",["dates"]);
 
+add("newlabel","New label system details","Labels are picked and generated, no Canva needed","Share the details with the team","label","Me","first");
+
+// Efua's decisions, 1 Jan 2027. Sits over the team's list; anything changed on the device wins over this.
+const U={
+  storage:{a:"Clean and organise",note:"One of the first things we do when we resume on Monday 4 January."},
+  "digi-therm":{a:"Replace batteries and buy a second one"},
+  scale:{a:"Order calibration weights, then calibrate",s:"going",note:"Weights are being ordered so we can calibrate it ourselves."},
+  distiller:{a:"No repair",s:"drop",note:"This is the old one. We already bought a new distiller."},
+  ac:{s:"going",note:"Repair booked for Tuesday 5 January, in the afternoon."},
+  "hand-therm":{a:"Replace batteries",l:"buy"},
+  printer:{a:"Buy a new printer",l:"buy",u:"next",note:"The ink is finished and that type is no longer made."},
+  router:{a:"Return it to the hostel",l:"do",u:"next",note:"This one belongs to the hostel. We use our own, LCL server, so nothing else is needed."},
+  artcard:{a:"Order new ones",s:"going"},
+  fan:{a:"Get an electrician to look at it",wait:"hostel confirming an electrician",note:"If the hostel cannot provide one, I will get my own."},
+  lab8:{a:"Print new label, then another when new stock comes",note:"The new stock needs its own label with the new details, including expiry."},
+  qc:{note:"The new system makes these without Canva. Pick, generate, save and print."},
+  salicylic:{a:"Keep",s:"drop",note:"Do not discard. Hardened does not mean unsafe. It was probably not sealed properly."},
+  mulberry:{a:"Keep",s:"drop",note:"Do not discard. Hardened does not mean unsafe. It was probably not sealed properly."},
+  labelpaper:{u:"next",note:"I have some available and will restock."},
+  freshener:{},sanitizer:{},
+  gloves:{s:"done",note:"Already purchased."},
+  marker:{a:"Bring the ones available",note:"I have some already."},
+  pamanual:{u:"next"},secmanual:{u:"next"},eqlog:{w:"Me"},
+  quotes:{note:"Working on these 1 and 2 January, then clients will be emailed."},
+  dates:{a:"Give the dates to the team"},
+  glitch:{a:"Leave as it is for now",s:"drop"}
+};
+const LATER={a:"Restock only when needed",s:"drop"};
+D.forEach(i=>{if(/^(low|ing)\d/.test(i.id))U[i.id]=Object.assign({note:"Ingredients expire, so we buy when there is a need."},LATER);
+  if(/^pack\d/.test(i.id)&&i.n!=="Ziplock bag")U[i.id]=LATER});
+
 const KEY="lcl-labcheck-2026";
 let S={o:{},x:[]},view={g:"l",lane:"",hide:false},saveOk=true;
 const $=i=>document.getElementById(i);
@@ -163,7 +194,7 @@ const nameOf=(T,k)=>(T.find(t=>t[0]===k)||["",k])[1];
 const valid=d=>d&&typeof d==="object"&&d.o&&typeof d.o==="object"&&Array.isArray(d.x);
 try{const d=JSON.parse(localStorage.getItem(KEY));if(valid(d))S=d;if(d&&d.view)view=Object.assign(view,d.view)}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({o:S.o,x:S.x,view}));saveOk=true}catch(e){saveOk=false}}
-const all=()=>D.concat(S.x).map(b=>Object.assign({s:"todo",note:"",dep:[]},b,S.o[b.id],{was:b.a}));
+const all=()=>D.concat(S.x).map(b=>Object.assign({s:"todo",note:"",dep:[]},b,U[b.id],S.o[b.id],{was:b.a}));
 const shut=i=>i.s==="done"||i.s==="drop";
 function waits(i,A){if(i.wait!==undefined)return i.wait;return i.dep.map(d=>A.find(z=>z.id===d)).filter(z=>z&&!shut(z)).map(z=>z.n).join(", ")}
 function set(id,p){S.o[id]=Object.assign({},S.o[id],p);save()}
@@ -235,7 +266,11 @@ function report(){
   const line=i=>"• "+i.n+": "+i.a+chg(i)+(i.note.trim()?"\n   Note: "+i.note.trim():"");
   const short=i=>"• "+i.n+(i.a!==i.was?": "+i.a+chg(i):"")+(i.note.trim()?"\n   Note: "+i.note.trim():"");
   const out=["*LCL Lab Check Report*",new Date().toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"}),A.filter(shut).length+" of "+A.length+" items closed"];
-  const sec=(t,L,f)=>{if(L.length)out.push("","*"+t+" ("+L.length+")*",...L.map(f))};
+  const sec=(t,L,f)=>{if(!L.length)return;
+    // Three or more items with the same action and note share one line
+    const m=new Map();L.forEach(i=>{const k=f===line||i.a!==i.was?i.a+"|"+i.note:i.id;m.set(k,(m.get(k)||[]).concat(i))});
+    out.push("","*"+t+" ("+L.length+")*");
+    m.forEach(g=>g.length>2?out.push("• "+g[0].a+": "+g.map(i=>i.n).join(", ")+(g[0].note.trim()?"\n   Note: "+g[0].note.trim():"")):out.push(...g.map(f)))};
   sec("Done",A.filter(i=>i.s==="done"),line);
   sec("Ordered or booked",A.filter(i=>i.s==="going"),line);
   sec("Not doing",A.filter(i=>i.s==="drop"),short);
