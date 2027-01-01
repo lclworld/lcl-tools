@@ -131,3 +131,24 @@ input[type="time"], input[type="number"] { min-height: 48px; border: 0; border-r
   .cols.even > .main, .daily > .main { gap: 18px; }
   .ring { width: min(390px, 100%); }
 }
+
+/* The Word: her own pages, edge to edge on a phone */
+.word { display: flex; flex-direction: column; gap: 14px; }
+.paper { background: #fff; overflow-x: auto; margin-inline: -20px; min-height: 50vh; }
+.paper.empty { display: none; }
+.paper canvas { display: block; height: auto; max-width: none; }
+.state, .asks { display: flex; flex-direction: column; gap: 14px; }
+.asks:empty, .state:empty { display: none; }
+.state .btn:disabled { background: var(--card); }
+.tools:not(:empty) { margin-bottom: 14px; }
+.btn small { display: block; font-size: 14px; font-weight: 400; }
+textarea { width: 100%; border: 0; border-radius: 18px; padding: 12px 16px; background: var(--bg); color: inherit; font: inherit; font-size: 18px; resize: vertical; }
+.need:empty { display: none; }
+.answers { display: grid; gap: 14px; }
+.answers .said { color: var(--ink); font-size: 18px; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: -8px; }
+@media (min-width: 760px) {
+  .word { gap: 24px; }
+  .paper { margin: 0; border-radius: 26px; padding: 18px; }
+  .reader > .side { position: sticky; top: 24px; }
+  .answers { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); align-items: start; }
+}

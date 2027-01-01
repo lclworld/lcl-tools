@@ -80,16 +80,16 @@
     const w = Store.waiting();
     const word = { syncing: "Saving to your Sheet", offline: "No connection. Your changes are safe here and will go up later.", error: "The Sheet did not answer. Your changes are safe here.", signin: "Sign in again to carry on." }[Store.status];
     const sheetCard = !Store.hasHub ? `<p>Not connected yet. Everything is saved on this device.</p>`
-      : Store.signedIn() ? `<p>${word || "Connected. Last saved: " + ago(Store.lastSync()) + "."}${w ? ` ${w} ${w === 1 ? "day" : "days"} waiting to go up.` : ""}</p>
+      : Store.signedIn() ? `<p>${word || "Connected. Last saved: " + ago(Store.lastSync()) + "."}${w ? ` ${w} ${w === 1 ? "change" : "changes"} waiting to go up.` : ""}</p>
           <div class="two"><button class="btn" data-do="sync">Save now</button><button class="btn soft" data-do="signout">Sign out</button></div>`
       : `<p>${word || "Sign in once on this device and your dates match everywhere."}</p><div id="gbtn"></div>`;
     return `<header><div><h1>Settings</h1><p>${ui.said ? esc(ui.said) : "Your times, your data and your devices"}</p></div>
         <button class="round" data-do="close" aria-label="Back to Month">${icon("left")}</button></header>
       <div class="cols even"><section class="card"><h2>Google Sheet</h2>${sheetCard}</section>
-      <section class="card"><h2>Your file</h2><p>Keep a copy of your dates, or bring in dates from a file.</p>
+      <section class="card"><h2>Your file</h2><p>Keep a copy of your dates and answers, or bring in a copy.</p>
         <button class="btn" data-do="backup">Save a copy</button>
         <label class="btn soft" for="file">Bring in a file</label><input type="file" id="file" class="hide" accept=".json,application/json">
-      </section>${Daily.settings()}</div>`;
+      </section>${Word.settings()}${Daily.settings()}</div>`;
   }
 
   // Google's button is drawn by Google, so it is placed after our own drawing.
@@ -125,8 +125,12 @@
     // Remember where she is, so a save arriving from another device never moves her.
     const key = at && main.contains(at) && (at.id ? "#" + at.id : ["day", "type", "do", "tap", "m"].filter((k) => at.dataset[k]).map((k) => `[data-${k}="${at.dataset[k]}"]`)[0]);
     const typing = at && at.id === "note" ? [at.value, at.selectionStart, at.dataset.day] : null;
-    const view = ui.tab + ui.settings;
-    main.innerHTML = Daily[ui.tab] ? Daily[ui.tab]() : ui.tab !== "month" ? `<header><div><h1>${SOON[ui.tab][0]}</h1></div></header><section class="card"><p>${SOON[ui.tab][1]}</p></section>` : ui.settings ? settings() : month();
+    const view = ui.tab + ui.settings + (ui.tab === "morning" && !!Word.screen()), lastY = scrollY;
+    // The Word keeps its own screen, so a save or a new minute never moves her page or her typing.
+    const held = ui.tab === "morning" ? Word.screen() : null, now = main.firstElementChild;
+    if (now && now.classList.contains("word") && now !== held) Word.hold(lastY);
+    if (held) { if (now !== held) { main.replaceChildren(held); shown = view; scrollTo(0, Word.held()); } }
+    else main.innerHTML = Daily[ui.tab] ? Daily[ui.tab]() : ui.tab !== "month" ? `<header><div><h1>${SOON[ui.tab][0]}</h1></div></header><section class="card"><p>${SOON[ui.tab][1]}</p></section>` : ui.settings ? settings() : month();
     $("nav").innerHTML = TABS.map(([k, n]) => `<button data-tab="${k}"${k === ui.tab ? ' aria-current="page"' : ""}>${icon(k)}${n}</button>`).join("");
     const note = $("#note"); if (note) note.dataset.day = ui.day;
     const back = key && $(key, main);
@@ -171,7 +175,7 @@
     const b = e.target.closest("button"); if (!b) return;
     const { tab, day, type } = b.dataset;
     keepNote();
-    if (Daily.click(b)) { /* handled there */ }
+    if (Word.click(b) || Daily.click(b)) { /* handled there */ }
     else if (tab) { ui.tab = tab; ui.settings = false; ui.range = null; ui.undo = null; }
     else if (day) {
       if (ui.range && !ui.range.to) { ui.range = day < ui.range.from ? { from: day, to: ui.range.from } : { from: ui.range.from, to: day }; }
@@ -186,7 +190,7 @@
   });
   document.addEventListener("change", async (e) => {
     if (e.target.id === "note") keepNote();
-    Daily.change(e.target);
+    Word.change(e.target); Daily.change(e.target);
     if (e.target.id === "file" && e.target.files[0]) {
       try { const n = Store.restore(await e.target.files[0].text()); ui.said = n + (n === 1 ? " date" : " dates") + " brought in"; } catch (err) { ui.said = err.message; }
       draw();
@@ -202,15 +206,16 @@
 
   // A redraw between pressing and letting go would swallow her tap, so saves
   // that finish in the middle of one wait until it is over.
-  let pressing = false, owed = false;
-  const settle = () => setTimeout(() => { pressing = false; if (owed && !choosing()) { owed = false; draw(); } }, 60);
-  document.addEventListener("pointerdown", () => { pressing = true; }, true);
+  let pressing = false, owed = false, ending = 0;
+  const settle = () => { clearTimeout(ending); ending = setTimeout(() => { pressing = false; if (owed && !choosing()) { owed = false; draw(); } }, 60); };
+  document.addEventListener("pointerdown", () => { clearTimeout(ending); pressing = true; }, true);
   document.addEventListener("pointerup", settle, true);
   document.addEventListener("pointercancel", settle, true);
   document.addEventListener("focusout", () => { if (!pressing) settle(); });
   // The same goes for a time she is choosing: the picker must not close on her.
   const choosing = () => document.activeElement && /^(time|number)$/.test(document.activeElement.type);
   Store.onchange = () => { if (pressing || choosing()) owed = true; else draw(); };
+  Word.start({ draw, icon, esc, full, time: () => Plan.hhmm(new Date().getHours() * 60 + new Date().getMinutes()), done: (d) => Daily.wordDone(d) });
   Daily.start({ ui, draw, icon, esc, go: (tab) => { ui.tab = tab; ui.settings = false; } });
   draw();
   Store.sync();

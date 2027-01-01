@@ -22,5 +22,9 @@ Never share the Sheet. Make changes in the app, not by typing in the Sheet.
 
 **If a device is lost:** delete its row in the *Devices* tab.
 
+## The devotional
+Add each month's PDF in the app, on each device. It stays on that device and never goes to the Sheet or a backup.
+Its pages are drawn by PDF.js, in `js/vendor/` (Apache licence, version 4.10.38).
+
 ## Private things
 This repository is public. Never commit the blueprint, the devotional PDF, real dates or a backup file.

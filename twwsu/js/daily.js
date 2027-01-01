@@ -47,7 +47,7 @@ window.Daily = (function () {
   function current(p) {
     const i = p.items.find((x) => x.state === "now");
     return ring(HUE[i.key], Plan.TASKS[i.key].name, "", i.over ? "Move on when you are ready" : "until " + c(i.start + i.min), i.start, i.start + i.min) +
-      `<button class="btn" data-m="done" data-k="${i.key}">${i.key === "word" ? "I have read the Word" : "Done, what's next?"}</button>`;
+      (i.key === "word" ? '<button class="btn" data-m="word">Open the Word</button>' : `<button class="btn" data-m="done" data-k="${i.key}">Done, what's next?</button>`);
   }
   const back = () => Object.keys(Plan.TASKS).some((k) => row("Mornings")[k]) ? '<button class="btn soft" data-m="back">Go back one</button>' : "";
   function tools(p) {
@@ -122,9 +122,12 @@ window.Daily = (function () {
       : '<button class="btn soft" data-m="move">Change leaving time</button>';
     const main = sleeping ? ring("plum", "First, the Word", c(nowMin()), "Tap when you are up") + '<button class="btn" data-tap="awake">I\'m awake</button>' : p.finished ? ready(r, p) : current(p);
     const rest = p.items.some((i) => i.state === "next") ? taskList(p) : "";
+    const again = !sleeping && p.items[0].state === "done" ? '<button class="btn soft" data-m="word">Open the Word</button>' : "";
+    const look = Word.hasAnswers() ? '<button class="btn soft" data-m="answers">Your answers</button>' : "";
+    const words = again || look ? `<div class="two">${again}${look}</div>` : "";
     return `<header><div><h1>${title}</h1><p>${lead}</p></div></header>
       <div class="cols even"><section class="main">${main}${sleeping ? "" : tools(p)}</section>
-      <section class="side">${scale}${rest}${!sleeping && p.items[0].state === "now" && rest ? '<p class="mid">These open after the Word.</p>' : ""}${p.spare && !sleeping ? bonus(p) : ""}${move}</section></div>`;
+      <section class="side">${scale}${rest}${!sleeping && p.items[0].state === "now" && rest ? '<p class="mid">These open after the Word.</p>' : ""}${p.spare && !sleeping ? bonus(p) : ""}${move}${words}</section></div>`;
   }
 
   // --------------------------------------------------------------- Settings
@@ -145,6 +148,11 @@ window.Daily = (function () {
     app.go(k === "awake" ? "morning" : "now");
   }
   const DO = {
+    word() {
+      const p = plan(), i = p && p.items.find((x) => x.key === "word");
+      Word.open(today(), !!p && p.short, i && i.state === "now" && !i.over ? c(i.start + i.min) : ""); app.go("morning");
+    },
+    answers() { Word.look(); },
     done(b) { put("Mornings", { [b.dataset.k]: Plan.hhmm(nowMin()) }); }, skip(b) { put("Mornings", { [b.dataset.k]: Plan.hhmm(nowMin()) + " skip" }); },
     back() { const l = Plan.tasksFor(day()).filter((k) => row("Mornings")[k]).pop(); if (l) put("Mornings", { [l]: "" }); },
     offer() { offer++; }, move() { moving = true; }, unmove() { moving = false; put("Mornings", { leave: "" }); },
@@ -163,11 +171,13 @@ window.Daily = (function () {
       setInterval(() => { if (nowMin() !== minute) { minute = nowMin(); Store.onchange(); } tick(); }, 1000);
       new MutationObserver(tick).observe(document.querySelector("main"), { childList: true });
     },
-    reset() { ask = edit = null; moving = false; },
+    // The Word is read and answered, so the rest of the morning opens.
+    wordDone(d) { if (!((Store.t.Mornings[d] || {}).word)) Store.put("Mornings", { [d]: { word: Plan.hhmm(nowMin()) } }); },
+    reset() { Word.close(); ask = edit = null; moving = false; },
     click(b) {
       if (b.dataset.tap) { tap(b.dataset.tap); return true; }
       if (b.dataset.m) { DO[b.dataset.m](b); return true; }
-      if (b.dataset.tab) this.reset();
+      if (b.dataset.tab) { ask = edit = null; moving = false; }
       return false;
     },
     change(el) {

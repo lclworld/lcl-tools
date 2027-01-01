@@ -9,8 +9,8 @@ window.Store = (function () {
   const drop = (k) => { try { localStorage.removeItem("twwsu_" + k); } catch (e) {} };
 
   /* Each table is { key: { ...values, updated } } and becomes one tab in the Sheet.
-     Days, Taps and Mornings use the date as the key. */
-  const TABLES = ["Days", "Taps", "Mornings", "Settings"];
+     Days, Taps, Mornings and Word use the date as the key. */
+  const TABLES = ["Days", "Taps", "Mornings", "Word", "Settings"];
   const S = { t: {}, status: "idle", onchange: () => {} };
   const plain = (v) => {
     const o = { updated: Number(v.updated) || 0 };
