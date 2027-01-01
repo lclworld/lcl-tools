@@ -9,6 +9,8 @@ window.Areas = (function () {
     medicine: ["Medicine", "blue"], lcl: ["LCL", "indigo"], asera: ["Asēra", "berry"], money: ["Money", "orange"],
     people: ["People", "rose"], gifts: ["Gifting", "plum"], home: ["Home and self care", "olive"]
   };
+  // The families on Life, each holding its areas.
+  const FAMILY = [["Spirit", ["words", "confess"]], ["Me", ["body", "mind", "home"]], ["Work", ["medicine", "lcl", "asera"]], ["Love", ["people", "gifts"]], ["Wealth", ["money"]]];
   const KEYS = Object.keys(AREA), hue = (a) => "h-" + AREA[a][1];
 
   // ---------------------------------------------------------------- records
@@ -192,7 +194,7 @@ window.Areas = (function () {
     const p = pushes();
     return o.filter((x) => !hard || x.must).map((x, i) => [x, i]).sort(([x, i], [y, j]) => y.must - x.must || p.includes(y.area) - p.includes(x.area) || i - j).map(([x]) => x);
   }
-  const askRow = (x) => `<li class="ask ${hue(x.area)}"><button class="open" data-l="go" data-a="${x.area}"><b>${esc(x.text)}</b><small>${esc(x.sub || AREA[x.area][0])}</small></button>${x.right}</li>`;
+  const askRow = (x, i) => `<li class="ask ${hue(x.area)}${i ? "" : " first"}"><button class="open" data-l="go" data-a="${x.area}"><b>${esc(x.text)}</b><small>${esc(x.sub || AREA[x.area][0])}</small></button>${x.right}</li>`;
 
   // ----------------------------------------------------------- Today's parts
   const MOODS = ["Heavy", "Low", "Okay", "Good", "Light"], WHY = ["Work", "Business", "Money", "Family", "Babe", "Body", "God", "Rest"];
@@ -365,9 +367,10 @@ window.Areas = (function () {
       return back(AREA[at][0], esc(glance(at)), "up") + (form ? `<div class="${hue(at)} single">${drawForm()}</div>` : `${move(at)}${said}<div class="flow ${hue(at)}">${PAGE[at]()}</div>`);
     }
     const open = asks(), need = (a) => open.filter((x) => x.area === a).length, rated = KEYS.filter((a) => w[a]);
+    const tile = (a) => `<button class="tile ${hue(a)}" data-l="go" data-a="${a}"><b>${AREA[a][0]}</b><span>${esc(glance(a))}</span>${need(a) ? `<em>${need(a)} today</em>` : w[a] ? `<em class="calm">${WELL.find(([k]) => k === w[a])[1]}</em>` : ""}</button>`;
     return `<header><div><h1>Your life</h1><p>${rated.length ? WELL.map(([k, n]) => [rated.filter((a) => w[a] === k).length, n.toLowerCase()]).filter(([n]) => n).map(([n, t]) => n + " " + t).join(", ") : "Everything you carry, in one place"}</p></div></header>
       ${card(p.length ? "This week you are pushing" : "Choose what to push this week", (p.length ? `<ul class="rows">${p.map((a) => `<li class="row ${hue(a)}"><i class="dot"></i><span><b>${AREA[a][0]}</b><small>${esc(w["move_" + a] || "No move chosen yet")}</small></span></li>`).join("")}</ul>` : "<p>Fifteen minutes, once a week. Three areas get more of you and the rest stay steady.</p>") + act("week", p.length || rated.length ? "Change my week" : "Look at my week", {}, "btn" + (p.length ? " soft" : "")))}
-      <div class="tiles">${KEYS.map((a) => `<button class="tile ${hue(a)}" data-l="go" data-a="${a}"><b>${AREA[a][0]}</b><span>${esc(glance(a))}</span>${need(a) ? `<em>${need(a)} today</em>` : w[a] ? `<em class="calm">${WELL.find(([k]) => k === w[a])[1]}</em>` : ""}</button>`).join("")}</div>`;
+      <div class="families">${FAMILY.map(([name, keys]) => { const n = keys.reduce((a, k) => a + need(k), 0); return `<section class="card family"><div><h2>${name}</h2>${n ? `<h3>${n} today</h3>` : ""}</div><div class="tiles">${keys.map(tile).join("")}</div></section>`; }).join("")}</div>`;
   }
 
   // ------------------------------------------------------------------- taps
