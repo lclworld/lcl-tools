@@ -122,14 +122,16 @@
     const main = $("main"), at = document.activeElement;
     // Remember where she is, so a save arriving from another device never moves her.
     const key = at && main.contains(at) && (at.id ? "#" + at.id : Object.keys(at.dataset).map((k) => `[data-${k}="${CSS.escape(at.dataset[k])}"]`).join(""));
-    const typing = at && /^(note|f_|move_)/.test(at.id) && at.type !== "date" ? [at.value, at.selectionStart, at.dataset.day] : null;
+    const typing = at && /^(note|f_|move_|mood_|callme)/.test(at.id) && at.type !== "date" ? [at.value, at.selectionStart, at.dataset.day] : null;
     const view = ui.tab + ui.settings + (ui.tab === "morning" && !!Word.screen()) + (ui.tab === "life" ? Areas.view() : ""), lastY = scrollY;
     // The Word keeps its own screen, so a save or a new minute never moves her page or her typing.
     const held = ui.tab === "morning" ? Word.screen() : null, now = main.firstElementChild;
     if (now && now.classList.contains("word") && now !== held) Word.hold(lastY);
     if (held) { if (now !== held) { main.replaceChildren(held); shown = view; scrollTo(0, Word.held()); } }
     else main.innerHTML = SCREEN[ui.tab]();
-    $("nav").innerHTML = TABS.map(([k, n]) => `<button data-tab="${k}"${k === ui.tab ? ' aria-current="page"' : ""}>${icon(k)}${n}</button>`).join("");
+    const [me, more] = Areas.menu(ui.tab === "life"), inArea = ui.tab === "life" && Areas.inside(), y = $("nav").scrollTop;
+    $("nav").innerHTML = me + TABS.map(([k, n]) => `<button data-tab="${k}"${k === ui.tab ? ` aria-current="page"${inArea ? ' class="soft-on"' : ""}` : ""}>${icon(k)}${n}</button>`).join("") + `<div class="more">${more}</div>`;
+    $("nav").scrollTop = y;
     const note = $("#note"); if (note) note.dataset.day = ui.day;
     const back = key && $(key, main);
     if (back) {

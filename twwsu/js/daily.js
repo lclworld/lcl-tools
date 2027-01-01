@@ -102,9 +102,7 @@ window.Daily = (function () {
     const r = day(), taps = row("Taps"), [left, right] = doing(r, taps);
     const card = ask ? timeCard("asktime", Plan.ASK[ask], Plan.hhmm(Math.min(Plan.guess(ask, r, S()), nowMin())), '<button class="btn soft" data-m="dont">Not now</button>')
       : edit ? timeCard("edittime", Plan.tapName(edit, r), Plan.hhmm(Plan.min(taps[edit])), '<button class="btn soft" data-m="untap">Take it off</button>') : "";
-    const n = new Date(), [asks, self] = Areas.today();
-    return `<header><div><h1>Today</h1><p>${n.toLocaleDateString("en-GB", { weekday: "long" })} ${n.toLocaleDateString("en-US", { month: "long", day: "numeric" })}. ${r.church ? (r.type === "free" ? "Church Sunday" : names[r.type] + ", with church") : names[r.type]}.${r.note ? " " + app.esc(r.note) : ""}</p></div></header>
-      <div class="cols even today-screen"><section class="side">${tapGrid(r, taps)}${card}<section class="card strip-now">${left}</section>${right}${asks}</section><section class="side">${self}</section></div>`;
+    return Home.show(r, taps, tapGrid(r, taps), card, left, right);
   }
 
   // ---------------------------------------------------------------- Morning
@@ -134,7 +132,7 @@ window.Daily = (function () {
   function settings() {
     const t = Object.keys(Plan.TIMES).map((k) => `<div class="set"><label for="set_${k}">${Plan.TIMES[k][0]}</label><input type="time" id="set_${k}" value="${Plan.hhmm(Plan.time(S(), k))}"></div>`).join("");
     const m = Object.keys(Plan.TASKS).map((k) => `<div class="set"><label for="set_${k}">${Plan.TASKS[k].name}</label><input type="number" inputmode="numeric" min="1" max="120" id="set_${k}" value="${Plan.minutes(S(), k)}"></div>`).join("");
-    return `<section class="card"><h2>Your times</h2>${t}</section><section class="card"><h2>Full minutes</h2>${m}</section>`;
+    return `<section class="card"><h2>What I call you</h2><input class="text" id="set_name" aria-label="What I call you" maxlength="40" autocomplete="off" value="${app.esc(Areas.kit.name())}"></section><section class="card"><h2>Your times</h2>${t}</section><section class="card"><h2>Full minutes</h2>${m}</section>`;
   }
 
   // ------------------------------------------------------------------- taps
@@ -182,6 +180,7 @@ window.Daily = (function () {
     },
     change(el) {
       const m = /^set_(\w+)$/.exec(el.id); if (!m) return;
+      if (m[1] === "name") { Store.put("Settings", { name: { value: el.value.trim() || "none" } }); return; }
       const ok = el.type === "time" ? Plan.min(el.value) !== null : +el.value >= 1 && +el.value <= 120;
       if (ok) Store.put("Settings", { [m[1]]: { value: el.type === "time" ? el.value : String(Math.round(+el.value)) } });
     }

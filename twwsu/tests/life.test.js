@@ -51,3 +51,18 @@ test("weeks start on Monday and turns reach everything", () => {
   assert.equal(new Set(["2027-01-01", "2027-01-02", "2027-01-03"].map((d) => L.turn(["a", "b", "c"], d))).size, 3); assert.equal(L.turn([], "2027-01-01"), null);
 });
 test("care prefers a day off soon", () => assert.equal(L.careDay(leave, "2027-01-07"), "2027-01-11"));
+
+const needs = (o) => L.need(Object.assign({ type: "free", heavy: false, keep: "", short: false, mins: 900, meals: false, ate: false, still: null, must: false, asks: 0 }, o));
+test("what she needs most: her heart and her rest come before any list", () => {
+  assert.equal(needs({ heavy: true, type: "cover", must: true }), "heavy"); assert.equal(needs({ type: "after", short: true }), "after");
+  assert.equal(needs({ short: true, must: true, asks: 3 }), "short"); assert.equal(needs({ short: true, keep: "yes" }), "kept"); assert.equal(needs({ short: true, keep: "no" }), "none");
+  assert.equal(needs({ meals: true }), "food"); assert.equal(needs({ meals: true, mins: 600 }), "none"); assert.equal(needs({ meals: true, ate: true, asks: 1 }), "ask");
+  assert.equal(needs({ still: 4, asks: 2 }), "still"); assert.equal(needs({ still: 4, must: true }), "ask"); assert.equal(needs({}), "none");
+});
+test("a pattern is only said when her days truly show it", () => {
+  const d = (mood, moved, slept) => ({ mood, moved, slept }), four = (x) => [x, x, x, x];
+  assert.match(L.pattern([...four(d(5, true, 7)), ...four(d(3, false, 7))]), /exercise/);
+  assert.equal(L.pattern([d(5, true), d(5, true), d(5, true), ...four(d(1, false))]), "");
+  assert.equal(L.pattern([...four(d(4, true)), ...four(d(4, false))]), "");
+  assert.match(L.pattern([...four(d(4, false, 8)), ...four(d(2, false, 5))]), /seven hours/);
+});

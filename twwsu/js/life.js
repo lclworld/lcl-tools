@@ -110,6 +110,30 @@
   const turn = (list, date) => list.length ? list[((gap("2027-01-01", date) % list.length) + list.length) % list.length] : null;
   const monday = (d) => Days.add(d, -((Days.weekday(d) + 6) % 7));
 
-  const api = { gap, num, total, target, freeEvenings, openType, restful, WORK, planWork, CLOSE, evening, hairDay, careDay, nextYearly, overdue, slept, average, turn, monday };
+  // ------------------------------------------------------- what she needs most
+  /* One thing only. Her heart and her rest come before anything on a list.
+     f: type, heavy, keep, short, mins, meals, ate, still, must, asks */
+  function need(f) {
+    if (f.heavy) return "heavy";
+    if (f.type === "after" || f.type === "night" || f.type === "cover") return f.type;
+    if (f.keep === "yes") return "kept";
+    if (f.short && f.keep !== "no") return "short";
+    if (f.meals && !f.ate && f.mins >= 840) return "food";
+    if (f.must) return "ask";
+    if (f.still !== null && f.still >= 4) return "still";
+    return f.asks ? "ask" : "none";
+  }
+  /* What her own days show. It only speaks with four days on each side and a clear
+     gap between them. days: [{ mood: 1 to 5 or 0, moved, slept }] */
+  function pattern(days) {
+    const l = days.filter((d) => d.mood), mean = (x) => x.reduce((a, d) => a + d.mood, 0) / x.length;
+    const clear = (x, y) => x.length > 3 && y.length > 3 && mean(x) - mean(y) >= 0.5;
+    if (clear(l.filter((d) => d.moved), l.filter((d) => !d.moved))) return "You feel lighter on the days you exercise.";
+    const s = l.filter((d) => d.slept);
+    if (clear(s.filter((d) => d.slept >= 7), s.filter((d) => d.slept < 7))) return "You feel lighter after seven hours of sleep.";
+    return "";
+  }
+
+  const api = { need, pattern, gap, num, total, target, freeEvenings, openType, restful, WORK, planWork, CLOSE, evening, hairDay, careDay, nextYearly, overdue, slept, average, turn, monday };
   if (typeof module !== "undefined") module.exports = api; else root.Life = api;
 })(typeof window !== "undefined" ? window : globalThis);

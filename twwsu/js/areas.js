@@ -5,13 +5,14 @@ window.Areas = (function () {
   const L = Life;
   let app, at = "", form = null, undo = null, week = false, allDay = false;
   const AREA = {
-    words: ["Prophecies", "gold"], confess: ["Confessions", "violet"], body: ["Body", "green"], mind: ["Mind", "teal"],
-    medicine: ["Medicine", "blue"], lcl: ["LCL", "indigo"], asera: ["Asēra", "berry"], money: ["Money", "orange"],
-    people: ["People", "rose"], gifts: ["Gifting", "plum"], home: ["Home and self care", "olive"]
+    words: ["Prophecies", "gold"], confess: ["Confessions", "violet"], mind: ["Mind", "berry"], body: ["Body", "green"],
+    home: ["Home and self care", "olive"], people: ["People", "rose"], gifts: ["Gifting", "plum"], money: ["Money", "orange"],
+    medicine: ["Medicine", "teal"], lcl: ["LCL", "teal"], asera: ["Asēra", "teal"]
   };
-  // The families on Life, each holding its areas.
-  const FAMILY = [["Spirit", ["words", "confess"]], ["Me", ["body", "mind", "home"]], ["Work", ["medicine", "lcl", "asera"]], ["Love", ["people", "gifts"]], ["Wealth", ["money"]]];
-  const KEYS = Object.keys(AREA), hue = (a) => "h-" + AREA[a][1];
+  // She comes first. Work is last, and stays behind one door.
+  const WORK = ["medicine", "lcl", "asera"];
+  const FAMILY = [["Soul", ["words", "confess"]], ["Mind and body", ["mind", "body"]], ["Life", ["home", "people", "gifts", "money"]], ["Work", WORK]];
+  const KEYS = Object.keys(AREA), hue = (a) => "h-" + (AREA[a] || ["", "teal"])[1];
 
   // ---------------------------------------------------------------- records
   const today = () => Days.today(), now = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
@@ -194,28 +195,23 @@ window.Areas = (function () {
     const p = pushes();
     return o.filter((x) => !hard || x.must).map((x, i) => [x, i]).sort(([x, i], [y, j]) => y.must - x.must || p.includes(y.area) - p.includes(x.area) || i - j).map(([x]) => x);
   }
-  const askRow = (x, i) => `<li class="ask ${hue(x.area)}${i ? "" : " first"}"><button class="open" data-l="go" data-a="${x.area}"><b>${esc(x.text)}</b><small>${esc(x.sub || AREA[x.area][0])}</small></button>${x.right}</li>`;
+  const askRow = (x) => `<li class="ask ${hue(x.area)}"><button class="open" data-l="go" data-a="${x.area}"><b>${esc(x.text)}</b><small>${esc(x.sub || AREA[x.area][0])}</small></button>${x.right}</li>`;
 
   // ----------------------------------------------------------- Today's parts
   const MOODS = ["Heavy", "Low", "Okay", "Good", "Light"], WHY = ["Work", "Business", "Money", "Family", "Babe", "Body", "God", "Rest"];
+  const ABOUT = ["What is heavy?", "What is pulling you down?", "What is it about?", "What made it good?", "What made it light?"];
   const slot = () => "m" + today() + (now() < 720 ? "a" : now() < 1020 ? "b" : "c");
   function moodCard() {
     const m = Store.t.Moments[slot()] || {};
-    return `<div class="chips tight moods">${MOODS.map((x) => act("mood", x, { v: x }, "chip pick" + (m.mood === x ? " on" : ""))).join("")}</div>${m.mood ? `<p>What is it about?</p><div class="chips tight">${WHY.map((x) => act("why", x, { v: x }, "chip pick" + ((m.why || "").split(", ").includes(x) ? " on" : ""))).join("")}</div>` : ""}`;
+    return `<div class="chips tight moods">${MOODS.map((x) => act("mood", x, { v: x }, "chip pick" + (m.mood === x ? " on" : ""))).join("")}</div>${m.mood ? `<label for="mood_note">${ABOUT[MOODS.indexOf(m.mood)]}</label><div class="chips tight">${WHY.map((x) => act("why", x, { v: x }, "chip pick" + ((m.why || "").split(", ").includes(x) ? " on" : ""))).join("")}</div><input class="text" id="mood_note" maxlength="300" autocomplete="off" placeholder="A few words, or leave it" value="${esc(m.note)}">` : ""}`;
   }
-  const TICKS = [["vit", "Vitamins"], ["am", "Breakfast"], ["noon", "Lunch"], ["pm", "Supper"], ["moved", "Exercise"]];
+  const TICKS = [["vit", "Vitamins"], ["am", "Breakfast"], ["noon", "Lunch"], ["pm", "Supper"], ["moved", "Exercise"], ["water", "Water"]];
   const ticks = () => `<div class="chips tight">${TICKS.map(([k, n]) => act("tick", n, { k }, "chip pick" + (body()[k] ? " on" : ""))).join("")}</div>`;
   function spirit() {
     const p = todaysProphecy(), c = todaysConfession(); if (!p && !c) return "";
     const w = p ? whole(p) : "", cut = w.length > 240;
     return (p ? card("A word over you", `<p class="read">${esc(cut ? w.slice(0, 240).replace(/\W+\w*$/, "") + "…" : w)}</p><p>${esc([p.by, p.verse].filter(Boolean).join(". "))}</p>${act("go", cut ? "Read it all" : "Open prophecies", { a: "words" }, "link")}`, hue("words") + " tint") : "")
       + (c ? card("Say it aloud", `<p class="read">${esc(c.words)}</p>${c.last === today() ? "<p>Spoken today.</p>" : act("spoken", "I said it", { id: c.id }, "btn")}`, hue("confess") + " tint") : "");
-  }
-  function todayParts() {
-    const l = asks(), some = allDay ? l : l.slice(0, 5), empty = !KEYS.some((k) => k !== "body" && k !== "mind" && count(k));
-    return [(l.length ? `<section class="stack"><h2>${L.openType(day()) ? "Today asks for" : "Only what cannot wait"}</h2><ul class="asks-list">${some.map(askRow).join("")}</ul>${l.length > some.length ? act("more", "Show " + (l.length - some.length) + " more", {}, "link") : ""}</section>`
-      : empty ? card("Your whole life, in one place", "<p>Open Life and add what matters. It will find its way here on the right day.</p>" + act("home", "Open Life", {}, "btn soft")) : ""), spirit() +
-      card("How are you, really?", moodCard(), hue("mind")) + card("Looking after you", ticks(), hue("body"))];
   }
   const TABLES = Object.fromEntries(Object.entries(TABLE_AREA).map(([t, a]) => [a, t]));
   const count = (a) => rows(TABLES[a]).length;
@@ -230,21 +226,36 @@ window.Areas = (function () {
     if (!later || !done("rest")) put_("rest", L.restful(r) ? "Eat and rest" : "Get home, eat and rest", 90, "orange");
     rows("People", "meet").filter((m) => m.date === today()).forEach((m) => put_("meet", [m.what || "Time together", m.name && "with " + m.name].filter(Boolean).join(" "), 120, "rose"));
     cares().filter((c) => c.planned === today()).forEach((c) => put_("care", CARE[c.kind], c.kind === "nails" ? 30 : 60, "olive"));
-    work().filter((w) => w.date === today() && !w.breaks).forEach((w) => put_("lcl", w.part + ": " + w.title, w.min, "indigo", { id: w.id }));
-    put_("asera", aseraAsk() ? "One bold ask for Asēra or LCL" : "Asēra: one post, one reply, or tell one person", 30, "berry");
-    put_("corner", "One corner: " + L.turn(cornersOf(), today()), 20, "green");
+    if (!body().moved || done("walk")) put_("walk", "A slow walk", 20, "berry", { sub: "Twenty minutes, no phone calls" });
+    const due = rows("People", "person").filter((x) => L.overdue(x, today()) >= 0).sort((x, y) => L.overdue(y, today()) - L.overdue(x, today()))[0], call = done("call") ? { name: e.called } : due;
+    if (call) put_("call", "Call " + call.name, 20, "rose", { id: call.id, sub: call.last ? "Last time was " + inDays(call.last) : "" });
+    // A kept night has no work in it.
+    if (e.keep !== "yes") {
+      work().filter((w) => w.date === today() && !w.breaks).forEach((w) => put_("lcl", w.part + ": " + w.title, w.min, "teal", { id: w.id }));
+      put_("corner", "One corner: " + L.turn(cornersOf(), today()), 20, "green");
+    }
     return Object.assign(L.evening(start, items.filter((i) => !(later && done(i.key)))), { start, e, r });
+  }
+  const LABEL = { yours: ["Yours", "plum"], close: ["Skin, plates, bed. Lights low", "gold"] };
+  const KIND = {
+    cover: [["orange", "Eat"], ["olive", "Wash and do skin"], ["green", "Plates out and bed clear"], ["violet", "Sleep"]],
+    after: [["olive", "Wash"], ["orange", "Eat"], ["violet", "Sleep"]], night: [["olive", "Bath"], ["orange", "Eat"], ["teal", "Pack your bag"]]
+  };
+  // The short version of tonight, for Today.
+  function tonight() {
+    const r = day(); if (KIND[r.type]) return { sub: r.type === "night" ? "Before you go" : "Only this", rows: KIND[r.type].map(([h, n]) => ["", n, "", h]) };
+    const p = plan(), sub = (i) => i.key === "rest" ? "Nobody gets you before " + Plan.clock(i.start + i.min) : i.key === "yours" ? "Whatever you like" : i.key === "close" ? "Whatever is left can wait" : i.sub || i.min + " min";
+    return { sub: p.e.keep === "yes" ? "Kept for you" : "All yours", rows: p.list.map((i) => [Plan.clock(i.start), LABEL[i.key] ? LABEL[i.key][0] : i.name, p.e[i.key] && i.key !== "lcl" ? "Done" : sub(i), LABEL[i.key] ? LABEL[i.key][1] : i.hue]) };
   }
   const only = (l) => `<ul class="items">${l.map(([h, n]) => `<li class="item h-${h}"><span>${n}</span></li>`).join("")}</ul>`;
   const bed = () => body(now() < 720 ? Days.add(today(), -1) : today()).bed;
   const night = () => card("", bed() ? `<p>Good night. You are off the clock since ${Plan.clock(Plan.min(bed()), true)}.</p>${act("unbed", "Still up", {}, "btn soft")}` : `<h2>Going to sleep?</h2><p>One tap now and your sleep is counted when you wake.</p>${act("bed", "Good night", {}, "btn")}`, hue("body"));
   function evening() {
     const r = day(), head = (h, p) => `<header><div><h1>${h}</h1><p>${p}</p></div></header>`, t = now();
-    if (r.type === "night") return head("Night shift", "No evening plan tonight") + `<div class="cols even"><section class="side">${card("Before you go", only([["teal", "Bath"], ["orange", "Eat"], ["blue", "Pack your bag"]]))}</section><section class="side">${card("How are you, really?", moodCard(), hue("mind"))}</section></div>`;
-    if (r.type === "after" || r.type === "cover") return head(r.type === "cover" ? "Tonight is for recovery" : "Sleep comes first", "Nothing else is asked of you") + `<div class="cols even"><section class="side">${only(r.type === "cover" ? [["orange", "Eat"], ["teal", "Wash and do skin"], ["green", "Plates out and bed clear"], ["indigo", "Sleep"]] : [["teal", "Wash"], ["orange", "Eat"], ["indigo", "Sleep"]])}</section><section class="side">${card("How are you, really?", moodCard(), hue("mind"))}${night()}</section></div>`;
+    if (r.type === "night") return head("Night shift", "No evening plan tonight") + `<div class="cols even"><section class="side">${card("Before you go", only(KIND.night))}</section><section class="side">${card("How are you, really?", moodCard(), hue("mind"))}</section></div>`;
+    if (r.type === "after" || r.type === "cover") return head(r.type === "cover" ? "Tonight is for recovery" : "Sleep comes first", "Nothing else is asked of you") + `<div class="cols even"><section class="side">${only(KIND[r.type])}</section><section class="side">${card("How are you, really?", moodCard(), hue("mind"))}${night()}</section></div>`;
     const p = plan(), started = Plan.min((Store.t.Taps[today()] || {}).closed) !== null || Plan.min(p.e.from) !== null;
-    const label = { yours: ["Yours", "plum"], close: ["Close the house: skin, plates, bed", "teal"] };
-    const items = p.list.map((i) => Object.assign({}, i, label[i.key] ? { name: label[i.key][0], hue: label[i.key][1] } : {})), cur = items.find((i) => !p.e[i.key] && t >= i.start && t < i.start + i.min);
+    const items = p.list.map((i) => Object.assign({}, i, LABEL[i.key] ? { name: LABEL[i.key][0], hue: LABEL[i.key][1] } : {})), cur = items.find((i) => !p.e[i.key] && t >= i.start && t < i.start + i.min);
     const row = (i) => `<li class="item h-${i.hue}${p.e[i.key] && i.key !== "lcl" ? " done" : ""}"><time>${Plan.clock(i.start)}</time><span>${esc(i.name)}<small>${i.min} min</small></span>${p.e[i.key] && i.key !== "lcl" ? "<small>Done</small>" : i.key === "yours" ? "" : act(i.key === "lcl" ? "workdone" : "evdone", "Done", { k: i.key, id: i.id || "" })}</li>`;
     return head(started ? "Your evening" : "Your evening, if you close at " + Plan.clock(p.start), L.restful(p.r) ? "The day is free, so this is only a shape" : "Rest first. It ends at 9:30") +
       `<div class="cols even"><section class="main">${cur ? Daily.ring(cur.hue, esc(cur.name), "", "until " + Plan.clock(cur.start + cur.min), cur.start, cur.start + cur.min) : ""}<ul class="items">${items.map(row).join("")}</ul>
@@ -280,12 +291,12 @@ window.Areas = (function () {
         card("Two weeks of care", `<ul class="rows">${TICKS.map(([k, n]) => { const c = ds.filter((d) => body(d)[k]).length; return `<li class="row"><span>${n}</span>${bar(c / 14)}<small>${many(c, "day")}</small></li>`; }).join("")}</ul>`);
     },
     mind() {
-      const ms = rows("Moments", "mood"), of = (d) => ms.filter((m) => m.date === d).sort((a, b) => a.id < b.id ? 1 : -1)[0], ds = last(14), recent = ds.slice().reverse().map(of).filter(Boolean).slice(0, 3);
-      const heavy = recent.length === 3 && recent.every((m) => m.mood === "Heavy"), nt = nextTimes(), all = rows("Moments", "moment").sort(byDate("date", true)), why = {};
+      const ms = rows("Moments", "mood"), of = moodOf, ds = last(14), heavy = isHeavy(), nt = nextTimes(), all = rows("Moments", "moment").sort(byDate("date", true)), why = {};
       ds.forEach((d) => { const m = of(d); if (m && ["Heavy", "Low"].includes(m.mood)) (m.why || "").split(", ").filter(Boolean).forEach((w) => { why[w] = (why[w] || 0) + 1; }); });
       const top = Object.keys(why).sort((a, b) => why[b] - why[a])[0];
       return card("Right now", moodCard()) + (heavy ? card("It has been heavy", `<p>Three times in a row now. You do not have to carry it alone. Who can sit with you today?</p>${act("go", "See my people", { a: "people" }, "btn")}`) : "") +
         add("moment", "Something happened") + (nt.length ? card("Next time I will", list(nt.map((m) => line(m, m.next, m.situation))), "tint") : card("Next time", "<p>When something shakes you, write what happened, how you reacted and what you will do next time. If it comes again, your own words will be waiting.</p>")) +
+        (ms.some((m) => m.note) ? card("In your words", `<ul class="rows">${ms.filter((m) => m.note).sort((a, b) => a.id < b.id ? 1 : -1).slice(0, 8).map((m) => `<li class="row"><span><b>${esc(m.note)}</b><small>${m.mood}, ${short(m.date)}</small></span></li>`).join("")}</ul>`) : "") +
         card("Two weeks", strip(ds.map((d) => { const m = of(d), n = m ? MOODS.indexOf(m.mood) + 1 : 0; return `<span title="${app.full(d)}${m ? ", " + m.mood : ""}"><i style="height:${n * 20}%"></i><small>${+d.slice(8)}</small></span>`; })) + `<p>${top && why[top] > 1 ? top + " comes up most on the harder days." : "Taller is lighter."}</p>`) +
         (all.length ? card("What happened", list(all.slice(0, 20).map((m) => line(m, m.situation, [short(m.date), m.reacted].filter(Boolean).join(". "))))) : "");
     },
@@ -335,12 +346,16 @@ window.Areas = (function () {
       const h = hairNow(), hr = care("hair"), la = care("lashes"), na = care("nails"), pe = care("pedicure"), t = today(), get = rows("Care", "get").filter((g) => !g.did);
       const plan_ = (c) => c && c.planned >= t ? "Booked for " + app.full(c.planned) : "", days7 = L.freeEvenings(Store.days, t, 10, booked("hair")).filter((d) => Days.weekday(d) !== 0);
       const simple = (k, c, text, extra) => `<li class="row"><span><b>${CARE[k]}</b><small>${[plan_(c), text].filter(Boolean).join(". ")}</small></span>${extra}</li>`;
-      return card(hr ? esc(hr.name) : "Hair", hr ? `${h ? (() => { const n = L.gap(t, h.end); return Daily.ring("olive", n < 0 ? "Time to take it down" : "Days left", String(Math.max(0, n)), "ends " + short(h.end)) + (plan_(hr) ? `<p class="say">${plan_(hr)}. Brows at the same visit.</p>` : h.date ? `<p class="say">Best day: ${app.full(h.date)}${h.early ? ". It is earlier than planned because nothing later fits" : ""}</p>${act("book", "Book " + short(h.date), { k: "hair", d: h.date }, "btn")}` : "<p>No free day fits yet.</p>"); })() : ""}<p>Another day</p><div class="chips tight">${days7.slice(0, 6).map((d) => act("book", short(d), { k: "hair", d }, "chip pick" + (hr.planned === d ? " on" : ""))).join("")}</div>${hr.note ? `<p class="read">${esc(hr.note)}</p>` : ""}<div class="two">${add("hair", "New style done")}${act("edit", "Change", { k: "hair", id: hr.id }, "btn soft")}</div>` : `<p>The style, the day it was done and how long you will keep it. Your best day for the next one works itself out.</p>${add("hair", "Add my hair")}`) +
+      return card(hr ? esc(hr.name) : "Hair", hr ? `${h ? (() => { const n = L.gap(t, h.end); return Daily.ring("berry", n < 0 ? "Time to take it down" : "Days left", String(Math.max(0, n)), "ends " + short(h.end)) + (plan_(hr) ? `<p class="say">${plan_(hr)}. Brows at the same visit.</p>` : h.date ? `<p class="say">Best day: ${app.full(h.date)}${h.early ? ". It is earlier than planned because nothing later fits" : ""}</p>${act("book", "Book " + short(h.date), { k: "hair", d: h.date }, "btn")}` : "<p>No free day fits yet.</p>"); })() : ""}<p>Another day</p><div class="chips tight">${days7.slice(0, 6).map((d) => act("book", short(d), { k: "hair", d }, "chip pick" + (hr.planned === d ? " on" : ""))).join("")}</div>${hr.note ? `<p class="read">${esc(hr.note)}</p>` : ""}<div class="two">${add("hair", "New style done")}${act("edit", "Change", { k: "hair", id: hr.id }, "btn soft")}</div>` : `<p>The style, the day it was done and how long you will keep it. Your best day for the next one works itself out.</p>${add("hair", "Add my hair")}`) +
         card("Lashes, nails and feet", `<ul class="rows">${simple("lashes", la, la ? la.off ? "Off since " + short(la.off) : "Done " + inDays(la.date) : "", la && !la.off ? act("off", "They're off", {}) : act("caredone", "Done today", { k: "lashes" }))}${simple("nails", na, na && na.date ? "Trimmed " + inDays(na.date) : "", act("caredone", "Done today", { k: "nails" }))}${simple("pedicure", pe, pe && pe.date ? "Done " + inDays(pe.date) : "", pe && pe.planned >= t ? act("caredone", "Done today", { k: "pedicure" }) : act("find", "Find a day", { k: "pedicure" }))}</ul>`) +
         card("The house", `<p>Tonight's corner: ${esc(L.turn(cornersOf(), t))}</p>${add("corners", "Change the corners")}`) +
         card("Needed at home", list(get.map((g) => line(g, g.name, "", act("got", "Got it", { id: g.id }))), "Food, soap, anything running low.") + add("get", "Add something"));
     }
   };
+
+  const moodOf = (d) => rows("Moments", "mood").filter((m) => m.date === d).sort((a, b) => a.id < b.id ? 1 : -1)[0];
+  const isHeavy = () => { const l = Days.range(Days.add(today(), -13), today()).reverse().map(moodOf).filter(Boolean).slice(0, 3); return l.length === 3 && l.every((m) => m.mood === "Heavy"); };
+  const nameOf = () => { const n = set("name"); return n === "none" ? "" : n; };
 
   // ------------------------------------------------------------- Life, overall
   const WELL = [["well", "Going well"], ["steady", "Steady"], ["needs", "Needs me"]];
@@ -349,7 +364,7 @@ window.Areas = (function () {
     switch (a) {
       case "words": return n ? many(rows("Prophecies", "prophecy").length, "word") + " held" + (rows("Prophecies", "seen").length ? ", " + rows("Prophecies", "seen").length + " seen" : "") : "Write the first one";
       case "confess": { const c = todaysConfession(); return !c ? "Add what you say over your life" : c.last === t ? "Spoken today" : "One is ready to say"; }
-      case "body": { const s = sleepOf(t), c = TICKS.filter(([k]) => body()[k]).length; return (s ? "Slept " + s + " hours. " : "") + c + " of 5 today"; }
+      case "body": { const s = sleepOf(t), c = TICKS.filter(([k]) => body()[k]).length; return (s ? "Slept " + s + " hours. " : "") + c + " of " + TICKS.length + " today"; }
       case "mind": { const m = rows("Moments", "mood").sort((x, y) => x.id < y.id ? 1 : -1)[0]; return m ? "Last felt " + m.mood.toLowerCase() : "How are you, really?"; }
       case "medicine": { const r = rows("Medicine", "rotation").filter((x) => x.date <= t && (!x.end || x.end >= t)).pop(); return r ? r.name + (r.end ? ", ends " + inDays(r.end) : "") : "Rotations, skills, your next step"; }
       case "lcl": case "asera": { const g = L.num(set("goal_" + a)), i = money2(year(rows(a === "lcl" ? "Lcl" : "Asera", a === "lcl" ? "take" : "sale")))[0]; return g ? Math.round(i / g * 100) + "% of the year's target" : "Set your target"; }
@@ -362,15 +377,28 @@ window.Areas = (function () {
   function life() {
     const w = thisWeek(), p = pushes(), back = (title, sub, l) => `<header class="${at && !week ? hue(at) : ""}"><div><h1>${title}</h1><p>${sub}</p></div><button class="round" data-l="${l}" aria-label="Back to Life">${app.icon("left")}</button></header>`;
     if (week) return back("Your week", "How is each part, honestly? Then push up to three", "up") + `<div class="grid2">${KEYS.map((a) => card(AREA[a][0], `<div class="chips tight">${WELL.map(([k, n]) => act("rate", n, { a, v: k }, "chip pick" + (w[a] === k ? " on" : ""))).join("")}</div>${act("push", p.includes(a) ? "Pushing this" : "Push this", { a }, "btn" + (p.includes(a) ? "" : " soft") + (!p.includes(a) && p.length > 2 ? " off" : ""))}${p.includes(a) ? `<div class="field"><label for="move_${a}">The one move this week</label><input class="text" id="move_${a}" maxlength="200" autocomplete="off" value="${esc(w["move_" + a] || "")}"></div>` : ""}`, hue(a))).join("")}</div>${act("up", "Finished", {}, "btn")}`;
+    if (at === "work") {
+      const l = asks().filter((x) => WORK.includes(x.area));
+      return back("Work", l.length ? many(l.length, "thing") + " waiting" : "Nothing is waiting", "up") + (l.length ? card("Waiting", `<ul class="asks-list">${l.map(askRow).join("")}</ul>`) : "") + `<div class="tiles">${WORK.map((a) => `<button class="tile ${hue(a)}" data-l="go" data-a="${a}"><b>${AREA[a][0]}</b><span>${esc(glance(a))}</span></button>`).join("")}</div>`;
+    }
     if (at) {
       const said = undo ? `<p class="said" role="status">Removed. ${act("undo", "Undo", {}, "link")}</p>` : "";
       return back(AREA[at][0], esc(glance(at)), "up") + (form ? `<div class="${hue(at)} single">${drawForm()}</div>` : `${move(at)}${said}<div class="flow ${hue(at)}">${PAGE[at]()}</div>`);
     }
     const open = asks(), need = (a) => open.filter((x) => x.area === a).length, rated = KEYS.filter((a) => w[a]);
-    const tile = (a) => `<button class="tile ${hue(a)}" data-l="go" data-a="${a}"><b>${AREA[a][0]}</b><span>${esc(glance(a))}</span>${need(a) ? `<em>${need(a)} today</em>` : w[a] ? `<em class="calm">${WELL.find(([k]) => k === w[a])[1]}</em>` : ""}</button>`;
+    const tile = (a) => `<button class="tile ${hue(a)}" data-l="go" data-a="${a}">${Art.shape(Art.of(a))}<b>${AREA[a][0]}</b><span>${esc(glance(a))}</span>${need(a) ? `<em>${need(a)} today</em>` : w[a] ? `<em class="calm">${WELL.find(([k]) => k === w[a])[1]}</em>` : ""}</button>`;
     return `<header><div><h1>Your life</h1><p>${rated.length ? WELL.map(([k, n]) => [rated.filter((a) => w[a] === k).length, n.toLowerCase()]).filter(([n]) => n).map(([n, t]) => n + " " + t).join(", ") : "Everything you carry, in one place"}</p></div></header>
       ${card(p.length ? "This week you are pushing" : "Choose what to push this week", (p.length ? `<ul class="rows">${p.map((a) => `<li class="row ${hue(a)}"><i class="dot"></i><span><b>${AREA[a][0]}</b><small>${esc(w["move_" + a] || "No move chosen yet")}</small></span></li>`).join("")}</ul>` : "<p>Fifteen minutes, once a week. Three areas get more of you and the rest stay steady.</p>") + act("week", p.length || rated.length ? "Change my week" : "Look at my week", {}, "btn" + (p.length ? " soft" : "")))}
-      <div class="families">${FAMILY.map(([name, keys]) => { const n = keys.reduce((a, k) => a + need(k), 0); return `<section class="card family"><div><h2>${name}</h2>${n ? `<h3>${n} today</h3>` : ""}</div><div class="tiles">${keys.map(tile).join("")}</div></section>`; }).join("")}</div>`;
+      <div class="families">${FAMILY.map(([name, keys]) => { const n = keys.reduce((a, k) => a + need(k), 0); return `<section class="family"><div><h2>${name}</h2>${n ? `<h3>${n} today</h3>` : ""}</div><div class="tiles">${keys.map(tile).join("")}</div></section>`; }).join("")}</div>`;
+  }
+
+  // The side menu on a laptop: every part of her life, and work as one word.
+  function menu(here) {
+    const l = asks(), h = hairNow(), t = today(), item = (a, name, n) => `<button data-l="go" data-a="${a}"${here && !week && (at === a || (a === "work" && WORK.includes(at))) ? ' aria-current="page"' : ""}>${Art.icon(a)}<span>${name}</span>${n ? `<em>${n}</em>` : ""}</button>`;
+    const n = nameOf(), book = h && !h.h.planned && h.date && L.gap(t, h.end) <= 5;
+    return [`<div class="me"><i>${esc(n ? [...n.split(" ").pop()][0] : "T")}</i><div><b>${esc(n || "TWWSU")}</b><small>The woman who shows up</small></div></div>`,
+      FAMILY.filter(([f]) => f !== "Work").map(([f, keys]) => `<h2>${f}</h2>${keys.map((a) => item(a, AREA[a][0], l.filter((x) => x.area === a).length)).join("")}`).join("") + `<hr>${item("work", "Work")}`
+      + (book ? `<div class="next-up">${Art.shape("bloom")}<small>Your hair</small><b>${L.gap(t, h.end) < 0 ? "It is time to take it down." : many(L.gap(t, h.end), "day") + " left."} ${app.full(h.date)} is open.</b>${act("book", "Book it", { k: "hair", d: h.date }, "small")}</div>` : "")];
   }
 
   // ------------------------------------------------------------------- taps
@@ -391,7 +419,11 @@ window.Areas = (function () {
     clientdone(d) { openForm("client", d.id, { next: "", date: "" }); },
     workdone(d) { const w = Store.t.Lcl[d.id], k = L.WORK[w.type] || L.WORK.other, n = L.num(w.part) + 1; put("Lcl", d.id, n >= k.parts.length ? { part: String(n), did: today() } : { part: String(n), after: Days.add(today(), 1) }); },
     step(d) { const l = Store.t.Asera[d.id], s = steps(l); s[+d.i].done = !s[+d.i].done; put("Asera", d.id, { steps: s.map((x) => (x.done ? "✓ " : "") + x.text).join("\n") }); },
-    evdone(d) { evening_({ [d.k]: "done" }); if (d.k === "care") cares().filter((c) => c.planned === today() && c.kind !== "hair").forEach((c) => put("Care", c.id, { date: today(), planned: "", off: "" })); if (d.k === "asera" && aseraAsk()) openForm("ask"); },
+    evdone(d) { evening_({ [d.k]: "done" });
+      if (d.k === "walk") put("Body", today(), { moved: "yes" });
+      if (d.k === "call" && d.id) { evening_({ called: Store.t.People[d.id].name }); put("People", d.id, { last: today() }); }
+      if (d.k === "care") cares().filter((c) => c.planned === today() && c.kind !== "hair").forEach((c) => put("Care", c.id, { date: today(), planned: "", off: "" })); },
+    keep(d) { evening_({ keep: d.v }); }, named() { const v = document.getElementById("callme").value.trim(); if (v) put("Settings", "name", { value: v }); }, noname() { put("Settings", "name", { value: "none" }); },
     replan() { evening_({ from: Plan.hhmm(now()) }); },
     bed() { put("Body", bedDay(), { bed: Plan.hhmm(now()) }); }, unbed() { put("Body", bedDay(), { bed: "" }); },
     book(d) { const c = care(d.k); put("Care", c ? c.id : d.k, { kind: d.k, planned: d.d }); },
@@ -402,12 +434,17 @@ window.Areas = (function () {
   };
 
   return {
-    AREA, hue, on, today: todayParts, spirit, evening, life,
+    AREA, hue, on, spirit, evening, life, menu,
+    kit: { act, card, rows, body, set, esc, many, asks, askRow, moodCard, MOODS, moodOf, ticks, sleepOf, nextTimes, tonight, whole, todaysProphecy, todaysConfession, WORK, heavy: isHeavy, name: nameOf, all: () => allDay, app: () => app, long: (d) => app.long(d) },
     start(a) { app = a; },
+    inside: () => !!at && !week,
     view: () => at + (form ? "form" + form.kind : "") + week,
     top() { if (!form) { at = ""; week = false; } undo = null; allDay = false; },
     click(b) { if (!b.dataset.l) return false; const l = b.dataset.l; if (l !== "undo" && l !== "remove" && undo) undo = null; DO[l](b.dataset); return true; },
     input(t) { if (form && /^f_/.test(t.id)) form.v[t.id.slice(2)] = t.value; },
-    change(t) { const m = /^move_(\w+)$/.exec(t.id); if (m && AREA[m[1]]) put("Weeks", L.monday(today()), { [t.id]: t.value.trim() }); }
+    change(t) {
+      if (t.id === "mood_note") { if (Store.t.Moments[slot()]) put("Moments", slot(), { note: t.value.trim() }); return; }
+      const m = /^move_(\w+)$/.exec(t.id); if (m && AREA[m[1]]) put("Weeks", L.monday(today()), { [t.id]: t.value.trim() });
+    }
   };
 })();
