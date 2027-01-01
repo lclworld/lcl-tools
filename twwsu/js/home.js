@@ -43,7 +43,7 @@ window.Home = (function () {
   // ------------------------------------------------------ what she needs most
   function most(list) {
     const r = Days.resolve(Store.days, today()), e = Store.t.Evenings[today()] || {}, b = body(), wk = last(7), any = (l, ks) => l.some((d) => ks.some((k) => body(d)[k]));
-    const shortDay = last(3).reverse().find((d) => { const h = sleepOf(d); return h && h < 6; });
+    const lately = last(3).reverse().find((d) => sleepOf(d)), shortDay = lately && sleepOf(lately) < 6 ? lately : "";
     let still = null; if (any(last(14), ["moved"])) still = last(14).reverse().findIndex((d) => body(d).moved);
     const key = Life.need({ type: r.type, heavy: K.heavy(), keep: e.keep || "", short: !!shortDay, mins: hours() * 60, meals: any(wk, ["am", "noon", "pm"]), ate: !!(b.am || b.noon || b.pm), still, must: list.some((x) => x.must), asks: list.length });
     const first = key === "ask" ? list[0] : null, rest = first ? list.slice(1) : list, some = K.all() ? rest : rest.slice(0, 4);

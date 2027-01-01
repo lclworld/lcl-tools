@@ -314,6 +314,8 @@ header[class*="h-"] { align-items: center; }
 .ring strong { font-weight: 600; } .scale i { height: 9px; border-radius: 5px; } .bar { height: 9px; border-radius: 5px; background: #F0ECDF; } .bar i { border-radius: 5px; } .strip i { border-radius: 5px; }
 .flow .h-teal .bar i { background: #4F7A3A; }
 
+.tint p, .tint small, .card.tint p, .card.tint small, .tint .row small { color: #454B40; }
+
 /* ------------------------------------------------------------------- menu */
 nav { inset: auto 12px calc(12px + env(safe-area-inset-bottom)); border-radius: 24px; padding: 6px; background: var(--forest); box-shadow: 0 0 0 2px var(--bg), 0 10px 26px rgba(31,44,30,.22); }
 nav button { border-radius: 18px; color: #DDE2D3; } nav button[aria-current] { background: var(--blush); color: var(--ink); font-weight: 600; } .me, .more { display: none; }
@@ -334,7 +336,7 @@ nav button { border-radius: 18px; color: #DDE2D3; } nav button[aria-current] { b
   .next-up { --s: #E89BB1; margin-top: auto; background: var(--blush); color: var(--ink); border-radius: 16px; padding: 14px; flex: none; } .next-up small { color: #5B3340; font-size: 13px; } .next-up b { display: block; font: 500 17px/1.25 Fraunces, Georgia, serif; margin: 3px 0 12px; } .next-up .small { min-height: 40px; justify-content: center; background: var(--forest) !important; color: #fff; border: 0; border-radius: 20px; } .next-up .shape { top: auto; bottom: -30px; }
   main { margin-left: 262px; padding: 32px max(28px, calc((100vw - 262px - 1240px) / 2)) 40px; } .cols { gap: 28px; }
   .mine { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: stretch; } .mine > * { grid-column: 1 / -1; } .mine > .word-over { grid-column: span 8; display: flex; align-items: center; } .mine > .feel { grid-column: span 4; }
-  .mine > .left { grid-column: span 8; order: 0; } .mine > .right { order: 1; } .mine { --u: 27px; } .mine > .right { grid-column: span 4; } .left, .right, .pair, .end, .stats { gap: 16px; } .left .pair { flex: 1; }
+  .mine > .left { grid-column: span 8; order: 0; } .mine > .right { order: 1; } .mine { --u: 27px; } .mine > .right { grid-column: span 4; } .left, .right, .pair, .end, .stats { gap: 16px; } .left .pair { flex: none; }
   .taps button, .mine .taps button { min-height: 46px; font-size: 15px; }
   .families { grid-template-columns: 1fr 1fr; } .feel .moods .chip { font-size: 14px; }
 }
