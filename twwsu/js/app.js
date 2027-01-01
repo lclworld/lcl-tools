@@ -1,4 +1,5 @@
-/* TWWSU frame, Month screen and Settings. Now and Morning are in daily.js. */
+/* TWWSU frame, Month screen and Settings. Now and Morning are in daily.js,
+   Evening and Life in areas.js. */
 (function () {
   "use strict";
   const $ = (s, el) => (el || document).querySelector(s);
@@ -10,19 +11,16 @@
   const ICON = {
     now: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     morning: '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 5v4M4.500 10.500l1.800 1.800M19.500 10.500l-1.800 1.800"/>',
-    work: '<path d="M4 11l8-7 8 7v9H4zM10 20v-6h4v6"/>',
-    care: '<path d="M12 20s-8-4.800-8-10.400A4.400 4.400 0 0 1 12 7a4.400 4.400 0 0 1 8 2.600C20 15.200 12 20 12 20z"/>',
+    evening: '<path d="M4 11l8-7 8 7v9H4zM10 20v-6h4v6"/>',
+    life: '<path d="M12 20s-8-4.800-8-10.400A4.400 4.400 0 0 1 12 7a4.400 4.400 0 0 1 8 2.600C20 15.200 12 20 12 20z"/>',
     month: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>',
     gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>'
   };
   const icon = (n) => `<svg aria-hidden="true" viewBox="0 0 24 24">${ICON[n]}</svg>`;
 
-  const TABS = [["now", "Now"], ["morning", "Morning"], ["work", "After work"], ["care", "Self care"], ["month", "Month"]];
-  const SOON = {
-    work: ["After work", "Your evening plan and LCL work arrive next."],
-    care: ["Self care", "Hair, lashes, nails and pedicure arrive after the evening plan."]
-  };
+  const TABS = [["now", "Today"], ["morning", "Morning"], ["evening", "Evening"], ["life", "Life"], ["month", "Month"]];
+  const SCREEN = { now: () => Daily.now(), morning: () => Daily.morning(), evening: () => Areas.evening(), life: () => Areas.life(), month: () => ui.settings ? settings() : month() };
 
   const today = () => Days.today();
   const ui = { tab: "now", settings: false, ym: today().slice(0, 7), day: today(), seen: today(), range: null, undo: null, said: "", confirm: false };
@@ -35,9 +33,9 @@
     const label = r.church ? "Church" : Days.TYPES[r.type].short;
     const inRange = ui.range && ui.range.to && d >= ui.range.from && d <= ui.range.to;
     const on = ui.range ? inRange || d === ui.range.from : d === ui.day;
-    const say = [full(d), Days.TYPES[r.type].name, r.church && "church", d === t && "today", r.note].filter(Boolean).join(", ");
+    const on_ = Areas.on(d), say = [full(d), Days.TYPES[r.type].name, r.church && "church", d === t && "today", r.note].concat(on_.map((x) => x.text)).filter(Boolean).join(", ");
     return `<button class="day t-${church ? "church" : r.type}${on ? " on" : ""}${d === t ? " today" : ""}" data-day="${d}" aria-pressed="${on}" aria-label="${esc(say)}">
-      <b>${+d.slice(8)}</b><small>${label}</small>${r.note ? "<i></i>" : ""}</button>`;
+      <b>${+d.slice(8)}</b><small>${label}</small>${r.note || on_.length ? "<i></i>" : ""}</button>`;
   }
 
   function sheet() {
@@ -47,7 +45,7 @@
     const chips = (now) => `<div class="chips">${Object.keys(Days.TYPES).map((t) =>
       `<button class="chip t-${t}" data-type="${t}" aria-pressed="${t === now}">${Days.TYPES[t].name}</button>`).join("")}</div>`;
     if (g) return `<h2>${long(g.from)} to ${long(g.to)}</h2><p>${Days.range(g.from, g.to).length} days. What are they?</p>${chips("")}<button class="btn soft" data-do="cancel">Cancel</button>`;
-    return `<h2>${full(ui.day)}</h2><p>${Days.describe(r)}</p>${chips(r.type)}
+    return `<h2>${full(ui.day)}</h2><p>${Days.describe(r)}</p>${Areas.on(ui.day).map((x) => `<button class="item ${Areas.hue(x.area)}" data-l="go" data-a="${x.area}"><span>${esc(x.text)}</span></button>`).join("")}${chips(r.type)}
       ${r.canAddChurch ? `<button class="btn soft" data-do="church">${r.church ? "Take church off" : "Add church"}</button>` : ""}
       <label for="note">Note</label><input id="note" maxlength="300" autocomplete="off" placeholder="Anything to remember" value="${esc(r.note)}">
       ${undo}
@@ -123,19 +121,19 @@
   function draw() {
     const main = $("main"), at = document.activeElement;
     // Remember where she is, so a save arriving from another device never moves her.
-    const key = at && main.contains(at) && (at.id ? "#" + at.id : ["day", "type", "do", "tap", "m"].filter((k) => at.dataset[k]).map((k) => `[data-${k}="${at.dataset[k]}"]`)[0]);
-    const typing = at && at.id === "note" ? [at.value, at.selectionStart, at.dataset.day] : null;
-    const view = ui.tab + ui.settings + (ui.tab === "morning" && !!Word.screen()), lastY = scrollY;
+    const key = at && main.contains(at) && (at.id ? "#" + at.id : Object.keys(at.dataset).map((k) => `[data-${k}="${CSS.escape(at.dataset[k])}"]`).join(""));
+    const typing = at && /^(note|f_|move_)/.test(at.id) && at.type !== "date" ? [at.value, at.selectionStart, at.dataset.day] : null;
+    const view = ui.tab + ui.settings + (ui.tab === "morning" && !!Word.screen()) + (ui.tab === "life" ? Areas.view() : ""), lastY = scrollY;
     // The Word keeps its own screen, so a save or a new minute never moves her page or her typing.
     const held = ui.tab === "morning" ? Word.screen() : null, now = main.firstElementChild;
     if (now && now.classList.contains("word") && now !== held) Word.hold(lastY);
     if (held) { if (now !== held) { main.replaceChildren(held); shown = view; scrollTo(0, Word.held()); } }
-    else main.innerHTML = Daily[ui.tab] ? Daily[ui.tab]() : ui.tab !== "month" ? `<header><div><h1>${SOON[ui.tab][0]}</h1></div></header><section class="card"><p>${SOON[ui.tab][1]}</p></section>` : ui.settings ? settings() : month();
+    else main.innerHTML = SCREEN[ui.tab]();
     $("nav").innerHTML = TABS.map(([k, n]) => `<button data-tab="${k}"${k === ui.tab ? ' aria-current="page"' : ""}>${icon(k)}${n}</button>`).join("");
     const note = $("#note"); if (note) note.dataset.day = ui.day;
     const back = key && $(key, main);
     if (back) {
-      if (typing && typing[2] === ui.day) back.value = typing[0];
+      if (typing && (at.id !== "note" || typing[2] === ui.day) && !/^f_/.test(at.id)) back.value = typing[0];
       back.focus({ preventScroll: true });
       if (typing && back.setSelectionRange) back.setSelectionRange(typing[1], typing[1]);
     }
@@ -175,8 +173,8 @@
     const b = e.target.closest("button"); if (!b) return;
     const { tab, day, type } = b.dataset;
     keepNote();
-    if (Word.click(b) || Daily.click(b)) { /* handled there */ }
-    else if (tab) { ui.tab = tab; ui.settings = false; ui.range = null; ui.undo = null; }
+    if (Word.click(b) || Daily.click(b) || Areas.click(b)) { /* handled there */ }
+    else if (tab) { if (tab === "life" && ui.tab === "life") Areas.top(); ui.tab = tab; ui.settings = false; ui.range = null; ui.undo = null; }
     else if (day) {
       if (ui.range && !ui.range.to) { ui.range = day < ui.range.from ? { from: day, to: ui.range.from } : { from: ui.range.from, to: day }; }
       else { ui.day = day; ui.range = null; ui.undo = null; }
@@ -190,17 +188,18 @@
   });
   document.addEventListener("change", async (e) => {
     if (e.target.id === "note") keepNote();
-    Word.change(e.target); Daily.change(e.target);
+    Word.change(e.target); Daily.change(e.target); Areas.change(e.target);
     if (e.target.id === "file" && e.target.files[0]) {
       try { const n = Store.restore(await e.target.files[0].text()); ui.said = n + (n === 1 ? " date" : " dates") + " brought in"; } catch (err) { ui.said = err.message; }
       draw();
     }
   });
+  document.addEventListener("input", (e) => Areas.input(e.target));
   document.addEventListener("keydown", (e) => { if (e.target.id === "note" && e.key === "Enter") e.target.blur(); });
 
   // Left open past midnight or for a week: it opens on today.
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && ui.seen !== today()) { ui.seen = today(); keepNote(); DO.today(); ui.tab = "now"; ui.settings = false; Daily.reset(); draw(); }
+    if (!document.hidden && ui.seen !== today()) { ui.seen = today(); keepNote(); DO.today(); ui.tab = "now"; ui.settings = false; Daily.reset(); Areas.top(); draw(); }
     else if (document.hidden) keepNote();
   });
 
@@ -212,10 +211,11 @@
   document.addEventListener("pointerup", settle, true);
   document.addEventListener("pointercancel", settle, true);
   document.addEventListener("focusout", () => { if (!pressing) settle(); });
-  // The same goes for a time she is choosing: the picker must not close on her.
-  const choosing = () => document.activeElement && /^(time|number)$/.test(document.activeElement.type);
+  // The same goes while she is choosing a time or writing: nothing may close on her.
+  const choosing = () => document.activeElement && /^(time|number|date|text|textarea)$/.test(document.activeElement.type);
   Store.onchange = () => { if (pressing || choosing()) owed = true; else draw(); };
   Word.start({ draw, icon, esc, full, time: () => Plan.hhmm(new Date().getHours() * 60 + new Date().getMinutes()), done: (d) => Daily.wordDone(d) });
+  Areas.start({ esc, icon, long, full, go: (tab) => { ui.tab = tab; ui.settings = false; } });
   Daily.start({ ui, draw, icon, esc, go: (tab) => { ui.tab = tab; ui.settings = false; } });
   draw();
   Store.sync();

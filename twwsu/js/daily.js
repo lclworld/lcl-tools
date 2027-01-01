@@ -80,7 +80,7 @@ window.Daily = (function () {
       if (Plan.reviewsOnly(r)) return [r.church && date < 780 ? ring("gold", "Church", clockNow, "around 9:00") : ring("gold", "The day is yours", clockNow, "Reviews are done"), ""];
       const title = has("home") !== null ? "Thank God you're home" : "You have closed";
       return r.type === "cover" ? [ring("orange", title, clockNow, "Tonight is for recovery"), list("Only this", [["orange", "Eat"], ["teal", "Wash and do skin"], ["green", "Plates out and bed clear"], ["indigo", "Sleep"]])]
-        : [ring("orange", title, clockNow, "Eat and rest first"), ""];
+        : [ring("orange", title, clockNow, "Eat and rest first") + '<button class="btn" data-tab="evening">Open my evening</button>', ""];
     }
     if (has("work") !== null) {
       if (Plan.reviewsOnly(r)) return [ring("blue", "Patient reviews", clockNow, r.church ? "Church is around 9:00" : "Then the day is free"), ""];
@@ -89,7 +89,7 @@ window.Daily = (function () {
       return [date < end ? ring("blue", "At work", "", "close by " + c(end), has("work"), end) : ring("blue", "At work", clockNow, "Tap I've closed when you do"), ""];
     }
     const p = plan();
-    if (p && !p.finished) return [current(p), `<h2>What comes next</h2>${taskList(p, 3) }`];
+    if (p && !p.finished) return [current(p), ""];
     if (p) return [ready(r, p), p.spare ? bonus(p) : ""];
     const l = leaving(r);
     return [ring("gold", nowMin() < 720 ? "Good morning" : "Hello", clockNow, l === null ? "Tap I'm awake when you are up" : "Leave at " + c(l)), ""];
@@ -102,9 +102,9 @@ window.Daily = (function () {
     const r = day(), taps = row("Taps"), [left, right] = doing(r, taps);
     const card = ask ? timeCard("asktime", Plan.ASK[ask], Plan.hhmm(Math.min(Plan.guess(ask, r, S()), nowMin())), '<button class="btn soft" data-m="dont">Not now</button>')
       : edit ? timeCard("edittime", Plan.tapName(edit, r), Plan.hhmm(Plan.min(taps[edit])), '<button class="btn soft" data-m="untap">Take it off</button>') : "";
-    const n = new Date();
-    return `<header><div><h1>Where you at?</h1><p>${n.toLocaleDateString("en-GB", { weekday: "long" })} ${n.toLocaleDateString("en-US", { month: "long", day: "numeric" })}. ${r.church ? (r.type === "free" ? "Church Sunday" : names[r.type] + ", with church") : names[r.type]}.${r.note ? " " + app.esc(r.note) : ""}</p></div></header>
-      <div class="cols daily"><section class="side">${tapGrid(r, taps)}${card}</section><section class="main">${left}</section><section class="side">${right}</section></div>`;
+    const n = new Date(), [asks, self] = Areas.today();
+    return `<header><div><h1>Today</h1><p>${n.toLocaleDateString("en-GB", { weekday: "long" })} ${n.toLocaleDateString("en-US", { month: "long", day: "numeric" })}. ${r.church ? (r.type === "free" ? "Church Sunday" : names[r.type] + ", with church") : names[r.type]}.${r.note ? " " + app.esc(r.note) : ""}</p></div></header>
+      <div class="cols even today-screen"><section class="side">${tapGrid(r, taps)}${card}<section class="card strip-now">${left}</section>${right}${asks}</section><section class="side">${self}</section></div>`;
   }
 
   // ---------------------------------------------------------------- Morning
@@ -127,7 +127,7 @@ window.Daily = (function () {
     const words = again || look ? `<div class="two">${again}${look}</div>` : "";
     return `<header><div><h1>${title}</h1><p>${lead}</p></div></header>
       <div class="cols even"><section class="main">${main}${sleeping ? "" : tools(p)}</section>
-      <section class="side">${scale}${rest}${!sleeping && p.items[0].state === "now" && rest ? '<p class="mid">These open after the Word.</p>' : ""}${p.spare && !sleeping ? bonus(p) : ""}${move}${words}</section></div>`;
+      <section class="side">${scale}${rest}${!sleeping && p.items[0].state === "now" && rest ? '<p class="mid">These open after the Word.</p>' : ""}${p.spare && !sleeping ? bonus(p) : ""}${move}${words}${!sleeping && p.items[0].state === "done" ? Areas.spirit() : ""}</section></div>`;
   }
 
   // --------------------------------------------------------------- Settings
@@ -165,7 +165,7 @@ window.Daily = (function () {
   };
   let minute = nowMin();
   return {
-    now, morning, settings,
+    now, morning, settings, ring,
     start(a) {
       app = a;
       setInterval(() => { if (nowMin() !== minute) { minute = nowMin(); Store.onchange(); } tick(); }, 1000);

@@ -9,8 +9,9 @@ window.Store = (function () {
   const drop = (k) => { try { localStorage.removeItem("twwsu_" + k); } catch (e) {} };
 
   /* Each table is { key: { ...values, updated } } and becomes one tab in the Sheet.
-     Days, Taps, Mornings and Word use the date as the key. */
-  const TABLES = ["Days", "Taps", "Mornings", "Word", "Settings"];
+     Those in DATED use the date as the key, the rest use a short id. */
+  const DATED = ["Days", "Taps", "Mornings", "Word", "Evenings", "Body", "Weeks"];
+  const TABLES = DATED.concat("Settings", "Prophecies", "Confessions", "Moments", "Medicine", "Lcl", "Asera", "Money", "People", "Gifts", "Care");
   const S = { t: {}, status: "idle", onchange: () => {} };
   const plain = (v) => {
     const o = { updated: Number(v.updated) || 0 };
@@ -18,7 +19,7 @@ window.Store = (function () {
     return o;
   };
   const clean = (n, k, v) => !v || typeof v !== "object" ? null : n === "Days" ? Days.clean(k, v)
-    : (n === "Settings" ? /^\w{1,40}$/.test(k) && !(k in {}) : Days.isDate(k)) ? plain(v) : null;
+    : (DATED.includes(n) ? Days.isDate(k) : /^[\w-]{1,40}$/.test(k) && !(k in {})) ? plain(v) : null;
 
   // Read again before every write, so two open tabs never undo each other.
   const load = () => {
@@ -84,16 +85,18 @@ window.Store = (function () {
   }
 
   let timer = 0, running = false, again = false;
-  const later = () => { clearTimeout(timer); timer = setTimeout(S.sync, 1200); };
+  const later = () => { clearTimeout(timer); timer = setTimeout(() => S.sync(false), 1200); };
 
-  S.sync = async () => {
+  // Opening the app asks for every tab. After a tap only what changed is sent, which is quicker.
+  S.sync = async (all) => {
     if (!HUB || !S.signedIn()) return;
     if (running) { again = true; return; }
     running = true; again = false; S.status = "syncing"; S.onchange();
     try {
       load();
-      const sent = {}, was = dirty();
-      TABLES.forEach((n) => { sent[n] = {}; (was[n] || []).forEach((k) => { if (S.t[n][k]) sent[n][k] = S.t[n][k]; }); });
+      const sent = {}, was = dirty(), names = TABLES.filter((n) => all !== false || (was[n] || []).length);
+      if (!names.length) names.push("Days");
+      names.forEach((n) => { sent[n] = {}; (was[n] || []).forEach((k) => { if (S.t[n][k]) sent[n][k] = S.t[n][k]; }); });
       const out = await call("sync", { tables: sent });
       if (out.status !== "ok") {
         if (out.code === "SIGNIN") drop("token");
@@ -101,7 +104,7 @@ window.Store = (function () {
       } else {
         load(); // she may have tapped something while we waited
         const left = dirty(), got = out.tables || {};
-        TABLES.forEach((n) => {
+        names.forEach((n) => {
           left[n] = (left[n] || []).filter((k) => !sent[n][k] || S.t[n][k].updated !== sent[n][k].updated);
           let changed = false;
           Object.keys(got[n] || {}).forEach((k) => {
