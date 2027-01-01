@@ -32,6 +32,9 @@ window.Areas = (function () {
   // A prophecy can be longer than one box in the Sheet, so it is kept in up to five.
   const PARTS = ["words", "words2", "words3", "words4", "words5"];
   const whole = (r) => PARTS.map((k) => r[k] || "").join("");
+  const scripture = (p) => Scripture.of(whole(p), p.verse);
+  const said = (s) => s.words || s.verses.map((v) => v.text).join(" ");
+  const verseText = (s, cls) => s.verses ? `<p class="${cls}">${s.verses.map((v) => (s.verses.length > 1 ? `<sup>${v.n}</sup>` : "") + esc(v.text)).join(" ")}</p>` : "";
   const thisWeek = () => Store.t.Weeks[L.monday(today())] || {};
   const pushes = () => (thisWeek().push || "").split(",").filter((k) => AREA[k]);
 
@@ -209,8 +212,8 @@ window.Areas = (function () {
   const ticks = () => `<div class="chips tight">${TICKS.map(([k, n]) => act("tick", n, { k }, "chip pick" + (body()[k] ? " on" : ""))).join("")}</div>`;
   function spirit() {
     const p = todaysProphecy(), c = todaysConfession(); if (!p && !c) return "";
-    const w = p ? whole(p) : "", cut = w.length > 240;
-    return (p ? card("A word over you", `<p class="read">${esc(cut ? w.slice(0, 240).replace(/\W+\w*$/, "") + "…" : w)}</p><p>${esc([p.by, p.verse].filter(Boolean).join(". "))}</p>${act("go", cut ? "Read it all" : "Open prophecies", { a: "words" }, "link")}`, hue("words") + " tint") : "")
+    const s = p && scripture(p), w = p ? said(s) : "", cut = w.length > 240;
+    return (p ? card("A word over you", `<p class="read">${esc(cut ? w.slice(0, 240).replace(/\W+\w*$/, "") + "…" : w)}</p>${s.words && s.verses && !cut ? verseText(s, "scripture") : ""}<p>${esc([p.by, s.credit].filter(Boolean).join(". "))}</p>${act("go", cut ? "Read it all" : "Open prophecies", { a: "words" }, "link")}`, hue("words") + " tint") : "")
       + (c ? card("Say it aloud", `<p class="read">${esc(c.words)}</p>${c.last === today() ? "<p>Spoken today.</p>" : act("spoken", "I said it", { id: c.id }, "btn")}`, hue("confess") + " tint") : "");
   }
   const TABLES = Object.fromEntries(Object.entries(TABLE_AREA).map(([t, a]) => [a, t]));
@@ -276,7 +279,7 @@ window.Areas = (function () {
     words() {
       const all = rows("Prophecies", "prophecy").sort(byDate("date", true)), seen = rows("Prophecies", "seen").sort(byDate("date", true));
       return add("prophecy", "Add a prophecy") + (all.length ? "" : card("Write them down, hold on to them", "<p>Who said it, when, and what it speaks to. One comes back to you each day, and you keep a record of what you see happening.</p>")) +
-        all.map((p) => card("", `<p class="read">${esc(whole(p))}</p><p>${esc([p.by, short(p.date) + (p.date ? " " + p.date.slice(0, 4) : ""), p.verse, p.area && AREA[p.area] && AREA[p.area][0]].filter((x) => x && x.trim()).join(". "))}</p>${list(seen.filter((s) => s.of === p.id).map((s) => line(s, s.note, short(s.date))))}<div class="two">${add("seen", "I see it happening", { of: p.id })}${act("edit", "Change", { k: "prophecy", id: p.id }, "btn soft")}</div>`, "tint")).join("");
+        all.map((p) => { const s = scripture(p); return card("", `${s.words ? `<p class="read">${esc(s.words)}</p>` : ""}${verseText(s, s.words ? "scripture" : "read")}${s.credit ? `<p class="credit">${esc(s.credit)}</p>` : ""}${s.other ? `<p>You wrote ${s.other}. To keep that wording, tap Change and paste it in.</p>` : ""}<p>${esc([p.by, short(p.date) + (p.date ? " " + p.date.slice(0, 4) : ""), p.area && AREA[p.area] && AREA[p.area][0]].filter((x) => x && x.trim()).join(". "))}</p>${list(seen.filter((s) => s.of === p.id).map((s) => line(s, s.note, short(s.date))))}<div class="two">${add("seen", "I see it happening", { of: p.id })}${act("edit", "Change", { k: "prophecy", id: p.id }, "btn soft")}</div>`, "tint"); }).join("");
     },
     confess() {
       const all = rows("Confessions", "confession"), t = todaysConfession();
@@ -435,7 +438,7 @@ window.Areas = (function () {
 
   return {
     AREA, hue, on, spirit, evening, life, menu,
-    kit: { act, card, rows, body, set, esc, many, asks, askRow, moodCard, MOODS, moodOf, ticks, sleepOf, nextTimes, tonight, whole, todaysProphecy, todaysConfession, WORK, heavy: isHeavy, name: nameOf, all: () => allDay, app: () => app, long: (d) => app.long(d) },
+    kit: { act, card, rows, body, set, esc, many, asks, askRow, moodCard, MOODS, moodOf, ticks, sleepOf, nextTimes, tonight, whole, scripture, said, todaysProphecy, todaysConfession, WORK, heavy: isHeavy, name: nameOf, all: () => allDay, app: () => app, long: (d) => app.long(d) },
     start(a) { app = a; },
     inside: () => !!at && !week,
     view: () => at + (form ? "form" + form.kind : "") + week,

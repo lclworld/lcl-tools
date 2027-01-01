@@ -316,6 +316,8 @@ header[class*="h-"] { align-items: center; }
 
 .tint p, .tint small, .card.tint p, .card.tint small, .tint .row small { color: #454B40; }
 
+.scripture { font-style: italic; font-size: 17px; } .tint .scripture { color: var(--ink); } .word-over .scripture { color: #fff; font-size: 17px; margin-bottom: 6px; } .credit { font-weight: 600; } sup { font: 600 11px Figtree, sans-serif; margin-right: 3px; line-height: 0; }
+
 /* ------------------------------------------------------------------- menu */
 nav { inset: auto 12px calc(12px + env(safe-area-inset-bottom)); border-radius: 24px; padding: 6px; background: var(--forest); box-shadow: 0 0 0 2px var(--bg), 0 10px 26px rgba(31,44,30,.22); }
 nav button { border-radius: 18px; color: #DDE2D3; } nav button[aria-current] { background: var(--blush); color: var(--ink); font-weight: 600; } .me, .more { display: none; }

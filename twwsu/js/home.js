@@ -23,9 +23,10 @@ window.Home = (function () {
     const p = K.todaysProphecy(), c = K.todaysConfession();
     const say = c ? `<div class="aloud">${p ? `<p>${esc(c.words)}</p>` : ""}${c.last === today() ? "<small>Spoken today</small>" : act("spoken", Art.icon("confess") + "Say it aloud", { id: c.id }, "small")}</div>` : "";
     if (!p && !c) return `<section class="word-over">${shape("sprig")}<div><small>A word over you</small><blockquote>What has God said about you?</blockquote><p>Add a prophecy or a confession, and one will meet you here every day.</p>${act("add", "Write the first one", { k: "prophecy" }, "small")}</div></section>`;
-    const w = p ? K.whole(p) : c.words, cut = w.length > 170;
+    const s = p && K.scripture(p), w = p ? K.said(s) : c.words, cut = w.length > 170;
     return `<section class="word-over">${shape("sprig")}<div><small>${p ? "A word over you" : "Say it aloud"}</small><blockquote${w.length > 90 ? ' class="longer"' : ""}>${esc(cut ? w.slice(0, 170).replace(/\W+\w*$/, "") + "…" : w)}</blockquote>
-      <p>${p ? esc([p.by, p.verse].filter(Boolean).join(". ")) + " " + (cut ? act("go", "Read it all", { a: "words" }, "link") : "") : ""}</p>${say}</div></section>`;
+      ${s && s.words && s.verses && s.verses.length < 3 ? `<p class="scripture">${esc(s.verses.map((v) => v.text).join(" "))}</p>` : ""}
+      <p>${p ? esc([p.by, s.credit].filter(Boolean).join(". ")) + " " + (cut ? act("go", "Read it all", { a: "words" }, "link") : "") : ""}</p>${say}</div></section>`;
   }
 
   // ------------------------------------------------------------ four numbers
