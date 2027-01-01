@@ -165,14 +165,14 @@ const U={
   distiller:{a:"No repair",s:"drop",note:"This is the old one. We already bought a new distiller."},
   ac:{s:"going",note:"Repair booked for Tuesday 5 January, in the afternoon."},
   "hand-therm":{a:"Replace batteries",l:"buy"},
-  printer:{a:"Buy a new printer",l:"buy",u:"next",note:"The ink is finished and that type is no longer made."},
+  printer:{a:"Buy a new printer",l:"buy",u:"next",note:"The ink is finished and that type is no longer made. Labels are not affected, they use a different printer."},
   router:{a:"Return it to the hostel",l:"do",u:"next",note:"This one belongs to the hostel. We use our own, LCL server, so nothing else is needed."},
   artcard:{a:"Order new ones",s:"going"},
   fan:{a:"Get an electrician to look at it",wait:"hostel confirming an electrician",note:"If the hostel cannot provide one, I will get my own."},
   lab8:{a:"Print new label, then another when new stock comes",note:"The new stock needs its own label with the new details, including expiry."},
   qc:{note:"The new system makes these without Canva. Pick, generate, save and print."},
-  salicylic:{a:"Keep",s:"drop",note:"Do not discard. Hardened does not mean unsafe. It was probably not sealed properly."},
-  mulberry:{a:"Keep",s:"drop",note:"Do not discard. Hardened does not mean unsafe. It was probably not sealed properly."},
+  salicylic:{a:"Keep. Check expiry date, colour and smell, then reseal",w:"Team",note:"Do not discard. Hardened does not mean unsafe. It was probably not sealed properly. If anything looks or smells off, set it aside and tell me."},
+  mulberry:{a:"Keep. Check expiry date, colour and smell, then reseal",w:"Team",note:"Do not discard. Hardened does not mean unsafe. It was probably not sealed properly. If anything looks or smells off, set it aside and tell me."},
   labelpaper:{u:"next",note:"I have some available and will restock."},
   freshener:{},sanitizer:{},
   gloves:{s:"done",note:"Already purchased."},
@@ -184,7 +184,7 @@ const U={
 };
 const LATER={a:"Restock only when needed",s:"drop"};
 D.forEach(i=>{if(/^(low|ing)\d/.test(i.id))U[i.id]=Object.assign({note:"Ingredients expire, so we buy when there is a need."},LATER);
-  if(/^pack\d/.test(i.id)&&i.n!=="Ziplock bag")U[i.id]=LATER});
+  if(/^pack\d/.test(i.id)&&i.n!=="Ziplock bag")U[i.id]=i.n==="Salt"?{s:"done",note:"Already restocked."}:LATER});
 
 const KEY="lcl-labcheck-2026";
 let S={o:{},x:[]},view={g:"l",lane:"",hide:false},saveOk=true;
