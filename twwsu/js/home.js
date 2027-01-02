@@ -23,10 +23,11 @@ window.Home = (function () {
     const p = K.todaysProphecy(), c = K.todaysConfession();
     const say = c ? `<div class="aloud">${p ? `<p>${esc(c.words)}</p>` : ""}${c.last === today() ? "<small>Spoken today</small>" : act("spoken", Art.icon("confess") + "Say it aloud", { id: c.id }, "small")}</div>` : "";
     if (!p && !c) return `<section class="word-over">${shape("sprig")}<div><small>A word over you</small><blockquote>What has God said about you?</blockquote><p>Add a prophecy or a confession, and one will meet you here every day.</p>${act("add", "Write the first one", { k: "prophecy" }, "small")}</div></section>`;
-    const s = p && K.scripture(p), w = p ? K.said(s) : c.words, cut = w.length > 170;
-    return `<section class="word-over">${shape("sprig")}<div><small>${p ? "A word over you" : "Say it aloud"}</small><blockquote${w.length > 90 ? ' class="longer"' : ""}>${esc(cut ? w.slice(0, 170).replace(/\W+\w*$/, "") + "…" : w)}</blockquote>
-      ${s && s.words && s.verses && s.verses.length < 3 ? `<p class="scripture">${esc(s.verses.map((v) => v.text).join(" "))}</p>` : ""}
-      <p>${p ? esc([p.by, s.credit].filter(Boolean).join(". ")) + " " + (cut ? act("go", "Read it all", { a: "words" }, "link") : "") : ""}</p>${say}</div></section>`;
+    // A word is shown whole. Only a very long one, such as a full psalm, opens with a tap.
+    const s = p && K.scripture(p), w = p ? K.said(s) : c.words, cut = p && K.tooLong(s, p.id);
+    const text = cut ? esc(w.slice(0, 700).replace(/\W+\w*$/, "") + "…") : p && !s.words ? K.numbered(s) : esc(w);
+    return `<section class="word-over">${shape("sprig")}<div><small>${p ? "A word over you" : "Say it aloud"}</small><blockquote class="${w.length > 300 ? "longer most-long" : w.length > 90 ? "longer" : ""}">${text}</blockquote>${s && s.words && s.verses && !cut ? `<p class="scripture">${K.numbered(s)}</p>` : ""}
+      <p>${p ? esc([p.by, s.credit].filter(Boolean).join(". ")) + " " + (cut ? act("full", "Read it all", { id: p.id }, "link") : "") : ""}</p>${say}</div></section>`;
   }
 
   // ------------------------------------------------------------ four numbers

@@ -34,7 +34,10 @@ window.Areas = (function () {
   const whole = (r) => PARTS.map((k) => r[k] || "").join("");
   const scripture = (p) => Scripture.of(whole(p), p.verse);
   const said = (s) => s.words || s.verses.map((v) => v.text).join(" ");
-  const verseText = (s, cls) => s.verses ? `<p class="${cls}">${s.verses.map((v) => (s.verses.length > 1 ? `<sup>${v.n}</sup>` : "") + esc(v.text)).join(" ")}</p>` : "";
+  const numbered = (s) => s.verses.map((v) => (s.verses.length > 1 ? `<sup>${v.n}</sup>` : "") + esc(v.text)).join(" ");
+  const verseText = (s, cls) => s.verses ? `<p class="${cls}">${numbered(s)}</p>` : "";
+  let opened = ""; // the long word she chose to read whole
+  const tooLong = (s, id) => opened !== id && (said(s) + (s.words && s.verses ? s.verses.map((v) => v.text).join(" ") : "")).length > 1200;
   const thisWeek = () => Store.t.Weeks[L.monday(today())] || {};
   const pushes = () => (thisWeek().push || "").split(",").filter((k) => AREA[k]);
 
@@ -212,8 +215,8 @@ window.Areas = (function () {
   const ticks = () => `<div class="chips tight">${TICKS.map(([k, n]) => act("tick", n, { k }, "chip pick" + (body()[k] ? " on" : ""))).join("")}</div>`;
   function spirit() {
     const p = todaysProphecy(), c = todaysConfession(); if (!p && !c) return "";
-    const s = p && scripture(p), w = p ? said(s) : "", cut = w.length > 240;
-    return (p ? card("A word over you", `<p class="read">${esc(cut ? w.slice(0, 240).replace(/\W+\w*$/, "") + "…" : w)}</p>${s.words && s.verses && !cut ? verseText(s, "scripture") : ""}<p>${esc([p.by, s.credit].filter(Boolean).join(". "))}</p>${act("go", cut ? "Read it all" : "Open prophecies", { a: "words" }, "link")}`, hue("words") + " tint") : "")
+    const s = p && scripture(p), w = p ? said(s) : "", cut = p && tooLong(s, p.id);
+    return (p ? card("A word over you", `<p class="read">${cut ? esc(w.slice(0, 700).replace(/\W+\w*$/, "") + "…") : s.words ? esc(w) : numbered(s)}</p>${s.words && s.verses && !cut ? verseText(s, "scripture") : ""}<p>${esc([p.by, s.credit].filter(Boolean).join(". "))}</p>${cut ? act("full", "Read it all", { id: p.id }, "link") : act("go", "Open prophecies", { a: "words" }, "link")}`, hue("words") + " tint") : "")
       + (c ? card("Say it aloud", `<p class="read">${esc(c.words)}</p>${c.last === today() ? "<p>Spoken today.</p>" : act("spoken", "I said it", { id: c.id }, "btn")}`, hue("confess") + " tint") : "");
   }
   const TABLES = Object.fromEntries(Object.entries(TABLE_AREA).map(([t, a]) => [a, t]));
@@ -411,7 +414,7 @@ window.Areas = (function () {
     pick(d) { form.v[d.f] = form.v[d.f] === d.v ? "" : d.v; }, save, sleepform() { openForm("sleep", today(), { hours: body().hours || "" }); },
     remove() { const t = FORM[form.kind][0], id = form.id; undo = [t, Store.put(t, { [id]: { gone: "yes" } }), id]; if (t === "Gifts") countGift(id); form = null; },
     undo() { Store.put(undo[0], undo[1]); if (undo[0] === "Gifts") countGift(undo[2]); undo = null; },
-    go(d) { at = d.a; form = null; week = false; undo = null; app.go("life"); }, home() { at = ""; form = null; week = false; app.go("life"); },
+    full(d) { opened = d.id; }, go(d) { at = d.a; form = null; week = false; undo = null; app.go("life"); }, home() { at = ""; form = null; week = false; app.go("life"); },
     up() { if (form) form = null; else { at = ""; week = false; undo = null; } }, week() { week = true; at = ""; }, more() { allDay = true; },
     rate(d) { const w = L.monday(today()); put("Weeks", w, { [d.a]: thisWeek()[d.a] === d.v ? "" : d.v }); },
     push(d) { const p = pushes(), has = p.includes(d.a); if (!has && p.length > 2) return; put("Weeks", L.monday(today()), { push: (has ? p.filter((x) => x !== d.a) : p.concat(d.a)).join(",") }); },
@@ -438,7 +441,7 @@ window.Areas = (function () {
 
   return {
     AREA, hue, on, spirit, evening, life, menu,
-    kit: { act, card, rows, body, set, esc, many, asks, askRow, moodCard, MOODS, moodOf, ticks, sleepOf, nextTimes, tonight, whole, scripture, said, todaysProphecy, todaysConfession, WORK, heavy: isHeavy, name: nameOf, all: () => allDay, app: () => app, long: (d) => app.long(d) },
+    kit: { act, card, rows, body, set, esc, many, asks, askRow, moodCard, MOODS, moodOf, ticks, sleepOf, nextTimes, tonight, whole, scripture, said, numbered, tooLong, todaysProphecy, todaysConfession, WORK, heavy: isHeavy, name: nameOf, all: () => allDay, app: () => app, long: (d) => app.long(d) },
     start(a) { app = a; },
     inside: () => !!at && !week,
     view: () => at + (form ? "form" + form.kind : "") + week,
