@@ -32,11 +32,22 @@
   }
   const tasksFor = (r) => r.type === "after" ? ["word", "bath", "room"] : r.type === "night" ? ["word", "bath", "eat", "pack"] : ["word", "exercise", "bath", "dress", "room"];
 
+  // The order she chose today. Anything it does not name stays after what it usually follows.
+  function arrange(usual, order) {
+    const l = String(order || "").split(",").filter((k, i, a) => usual.includes(k) && a.indexOf(k) === i);
+    usual.forEach((k, i) => { if (!l.includes(k)) l.splice(i ? l.indexOf(usual[i - 1]) + 1 : 0, 0, k); });
+    return l;
+  }
+  // She chose k, so it comes straight after the last thing that is finished.
+  function pick(list, k, done) {
+    const at = list.reduce((a, x, n) => min(done[x]) !== null ? n : a, -1);
+    return list.indexOf(k) <= at ? list : [...list.slice(0, at + 1), k, ...list.slice(at + 1).filter((x) => x !== k)];
+  }
   /* What she adds herself: { id, area, text, min, where }. where "word" comes straight after
      the Word, anything else once she is ready. One added after that point comes next. */
-  function sequence(base, extras, done) {
+  function sequence(base, extras, done, order) {
     const own = new Set(extras.map((e) => e.id)), ids = (w) => extras.filter((e) => (e.where === "word") === w).map((e) => e.id), i = base.indexOf("word") + 1;
-    const l = [...base.slice(0, i), ...ids(true), ...base.slice(i), ...ids(false)], at = l.reduce((a, k, n) => min(done[k]) !== null ? n : a, -1);
+    const l = arrange([...base.slice(0, i), ...ids(true), ...base.slice(i), ...ids(false)], order), at = l.reduce((a, k, n) => min(done[k]) !== null ? n : a, -1);
     const missed = l.slice(0, at + 1).filter((k) => own.has(k) && min(done[k]) === null);
     return [...l.slice(0, at + 1).filter((k) => !missed.includes(k)), ...missed, ...l.slice(at + 1)];
   }
@@ -68,7 +79,8 @@
   }
 
   /* The shrinking morning.
-     o: { tasks: ["word",...], extras: [her own], settings, wake, leave (or null), done: { word: "05:43", exercise: "05:44 skip" }, now }
+     o: { tasks: ["word",...], extras: [her own], settings, wake, leave (or null), done: { word: "05:43", exercise: "05:44 skip" }, now,
+          from: when she last chose what comes next, if she did }
      Every finish recalculates what is left, so early shares minutes and late shrinks them. */
   function morning(o) {
     const { wake, leave, done = {}, now = wake } = o, keys = o.tasks;
@@ -80,6 +92,7 @@
     const until = leave === null ? null : short ? Math.max(leave, wake + least) : leave;
     let last = -1, t = wake;
     keys.forEach((k, i) => { const m = min(done[k]); if (m !== null) { last = i; t = Math.max(t, m); } });
+    if (o.from <= now) t = Math.max(t, o.from);
 
     function split(list, from) {
       if (leave === null) return list.map(full);
@@ -132,6 +145,6 @@
     return p && !taps[p] ? p : null;
   }
 
-  const api = { TASKS, TIMES, min, hhmm, clock, time, minutes, leaveFor, tasksFor, sequence, upBy, readList, share, morning, tapName, order, ASK, guess, nextTap, missed, reviewsOnly };
+  const api = { TASKS, TIMES, min, hhmm, clock, time, minutes, leaveFor, tasksFor, arrange, pick, sequence, upBy, readList, share, morning, tapName, order, ASK, guess, nextTap, missed, reviewsOnly };
   if (typeof module !== "undefined") module.exports = api; else root.Plan = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -102,3 +102,11 @@ test("every file of the app carries the same version, and nothing it needs is le
   const sent = require("node:child_process").execSync("git ls-files --cached --others --exclude-standard .", { cwd: dir }).toString().split("\n");
   if (sent.length > 2) for (let i = 1; i <= 66; i++) assert.ok(sent.includes("bible/" + i + ".json"), i + ".json would not be released");
 });
+
+test("she chooses the order, and still leaves on time", () => {
+  const done = { word: "05:20" }, o = P.pick(all, "dress", done); assert.deepEqual(o, ["word", "dress", "exercise", "bath", "room"]);
+  assert.deepEqual(P.sequence(all, [], done, o.join(",")), o); assert.deepEqual(P.pick(o, "word", done), o);
+  assert.deepEqual(P.sequence(all, [X("xown1", 10, "word")], done, "word,dress,rubbish,dress,exercise,bath,room"), ["word", "xown1", "dress", "exercise", "bath", "room"]);
+  for (const k of all.slice(1)) { const p = P.morning({ tasks: P.pick(all, k, done), settings: {}, leave: 390, wake: 300, done, now: 325, from: 325 });
+    const i = p.items.find((x) => x.state === "now"); assert.deepEqual([i.key, i.start, i.over, p.late], [k, 325, false, false]); assert.equal(p.items.reduce((a, x) => a + (x.min || 0), 0), 65); }
+});

@@ -21,7 +21,7 @@ window.Daily = (function () {
   // Every morning leaves out the days that belong to sleep: a night shift and the day after it.
   const extras = (r) => [...(["after", "night"].includes(r.type) ? [] : listOn("every")), ...listOn("today")];
   const did = () => Object.assign({}, row("Mornings"), ticked());
-  const sequence = (r) => Plan.sequence(Plan.tasksFor(r), extras(r), did());
+  const sequence = (r) => Plan.sequence(Plan.tasksFor(r), extras(r), did(), row("Mornings").order);
   const WORKS = { lcl: "LCL", asera: "Asēra" };
   const extraName = (e) => WORKS[e.area] ? (e.text ? WORKS[e.area] + ": " + e.text : WORKS[e.area] + " work") : e.text;
   const extra = (k) => Plan.TASKS[k] ? null : extras(day()).find((e) => e.id === k);
@@ -59,7 +59,7 @@ window.Daily = (function () {
 
   function plan(wake) {
     const r = day(), up = Plan.min(row("Taps").awake), w = wake === undefined ? up : wake;
-    return w === null ? null : Plan.morning({ tasks: sequence(r), extras: extras(r), settings: S(), wake: w, leave: leaving(r), done: did(), now: wake === undefined ? nowMin() : w });
+    return w === null ? null : Plan.morning({ tasks: sequence(r), extras: extras(r), settings: S(), wake: w, leave: leaving(r), done: did(), from: Plan.min(row("Mornings").picked), now: wake === undefined ? nowMin() : w });
   }
 
   // One circle for the whole app. from and to are minutes; the sun moves by itself.
@@ -86,7 +86,8 @@ window.Daily = (function () {
   const lock = '<svg class="lock" viewBox="0 0 24 24" role="img" aria-label="locked"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
   const taskList = (p, n) => {
     const l = p.items.filter((i) => i.state === "next"), locked = p.items[0].state === "now";
-    return `<ul class="items">${l.slice(0, n).map((i) => item(hueOf(i.key), c(i.start), nameOf(i.key), `<small>${i.min} min</small>${locked ? lock : ""}`)).join("")}</ul>`;
+    return `${locked || !l.length ? "" : `<h2>What's next?</h2><p>Tap what you want to do now.</p>`}<ul class="items">${l.slice(0, n).map((i) => locked ? item(hueOf(i.key), c(i.start), nameOf(i.key), `<small>${i.min} min</small>${lock}`)
+      : `<li><button class="item h-${hueOf(i.key)}" data-m="pick" data-k="${i.key}"><time>${c(i.start)}</time><span>${nameOf(i.key)}</span><small>${i.min} min</small></button></li>`).join("")}</ul>`;
   };
   function current(p) {
     const i = p.items.find((x) => x.state === "now");
@@ -169,7 +170,7 @@ window.Daily = (function () {
     const words = again || look ? `<div class="two">${again}${look}</div>` : "";
     return `<header><div><h1>${title}</h1><p>${lead}</p></div></header>
       <div class="cols even"><section class="main">${main}${sleeping ? "" : tools(p)}</section>
-      <section class="side">${scale}${rest}${!sleeping && p.items[0].state === "now" && rest ? '<p class="mid">These open after the Word.</p>' : ""}${addCard(r, l)}${p.spare && !sleeping ? bonus(p) : ""}${move}${words}${!sleeping && p.items[0].state === "done" ? Areas.spirit() : ""}</section></div>`;
+      <section class="side">${scale}${rest}${!sleeping && p.items[0].state === "now" && rest ? '<p class="mid">After the Word, choose any order you like.</p>' : ""}${addCard(r, l)}${p.spare && !sleeping ? bonus(p) : ""}${move}${words}${!sleeping && p.items[0].state === "done" ? Areas.spirit() : ""}</section></div>`;
   }
 
   // --------------------------------------------------------------- Settings
@@ -196,6 +197,7 @@ window.Daily = (function () {
     },
     answers() { Word.look(); },
     done(b) { mark(b.dataset.k, Plan.hhmm(nowMin())); }, skip(b) { mark(b.dataset.k, Plan.hhmm(nowMin()) + " skip"); },
+    pick(b) { put("Mornings", { order: Plan.pick(sequence(day()), b.dataset.k, did()).join(","), picked: Plan.hhmm(nowMin()) }); },
     back() { const d = did(), l = sequence(day()).filter((k) => d[k]).pop(); if (l) mark(l, ""); },
     xnew(b) { const late = nowMin() >= 720 && Plan.tasksFor(day()).some((k) => did()[k]) || nowMin() >= 840; adding = { id: "", area: b.dataset.k, text: "", min: 20, where: "ready", on: late ? "tomorrow" : "today", was: "" }; },
     xedit(b) { const e = listOn(b.dataset.v).find((x) => x.id === b.dataset.k); if (e) adding = Object.assign({}, e, { on: b.dataset.v, was: b.dataset.v }); },
