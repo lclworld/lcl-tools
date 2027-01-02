@@ -1,7 +1,7 @@
 /* TWWSU Now and Morning screens. The sums are in plan.js. */
 window.Daily = (function () {
   "use strict";
-  let app, ask = null, edit = null, offer = 0, moving = false;
+  let app, ask = null, edit = null, offer = 0, moving = false, adding = null;
   const HUE = { word: "plum", exercise: "berry", bath: "teal", dress: "violet", room: "green", eat: "orange", pack: "blue" };
   const TAPHUE = { awake: "gold", work: "blue", closed: "orange", home: "green" };
   const today = () => Days.today();
@@ -13,9 +13,53 @@ window.Daily = (function () {
   const c = Plan.clock;
 
   function leaving(r) { const own = Plan.min(row("Mornings").leave); return own === null ? Plan.leaveFor(r, S()) : own; }
+  // ------------------------------------------------- what she adds herself
+  const tomorrow = () => Days.add(today(), 1);
+  const listOn = (on) => Plan.readList(on === "every" ? (S().mornings || {}).value : (Store.t.Mornings[on === "today" ? today() : tomorrow()] || {}).more);
+  const keepList = (on, l) => { const text = l.length ? JSON.stringify(l) : ""; return on === "every" ? Store.put("Settings", { mornings: { value: text } }) : Store.put("Mornings", { [on === "today" ? today() : tomorrow()]: { more: text } }); };
+  const ticked = () => { try { const t = JSON.parse(row("Mornings").ticks || "{}"); return t && typeof t === "object" ? t : {}; } catch (e) { return {}; } };
+  // Every morning leaves out the days that belong to sleep: a night shift and the day after it.
+  const extras = (r) => [...(["after", "night"].includes(r.type) ? [] : listOn("every")), ...listOn("today")];
+  const did = () => Object.assign({}, row("Mornings"), ticked());
+  const sequence = (r) => Plan.sequence(Plan.tasksFor(r), extras(r), did());
+  const WORKS = { lcl: "LCL", asera: "Asēra" };
+  const extraName = (e) => WORKS[e.area] ? (e.text ? WORKS[e.area] + ": " + e.text : WORKS[e.area] + " work") : e.text;
+  const extra = (k) => Plan.TASKS[k] ? null : extras(day()).find((e) => e.id === k);
+  const nameOf = (k) => { const e = extra(k); return e ? app.esc(extraName(e)) : Plan.TASKS[k].name; };
+  const hueOf = (k) => { const e = extra(k); return e ? { lcl: "teal", asera: "violet", own: "gold" }[e.area] : HUE[k]; };
+  const mark = (k, v) => { if (Plan.TASKS[k]) return put("Mornings", { [k]: v }); const t = ticked(); if (v) t[k] = v; else delete t[k]; put("Mornings", { ticks: JSON.stringify(t) }); };
+
+  const ideas = (area) => {
+    const k = Areas.kit, l = area === "lcl" ? [...k.rows("Lcl", "work").filter((w) => !w.did).map((w) => w.title), ...k.rows("Lcl", "client").filter((c) => c.stage !== "Delivered").map((c) => c.next)]
+      : area === "asera" ? [...k.rows("Asera", "buyer").map((b) => b.next), ...k.rows("Asera", "launch").map((x) => x.name)] : [];
+    return [...new Set(l.filter(Boolean).map((x) => x.slice(0, 60)))].slice(0, 4);
+  };
+  const pick = (k, v, label, on) => `<button class="chip pick${on ? " on" : ""}" aria-pressed="${!!on}" data-m="xset" data-k="${k}" data-v="${app.esc(v)}">${app.esc(label)}</button>`;
+  function addForm() {
+    const a = adding, i = ideas(a.area), w = WORKS[a.area];
+    return `<section class="card" id="mx"><h2>${w ? w + " work" : "Something of yours"}</h2>
+      <label for="mx_text">${w ? "What do you want to get done?" : "What is it?"}</label><input class="text" type="text" id="mx_text" maxlength="60" autocomplete="off" value="${app.esc(a.text)}"${w ? ' placeholder="You can leave this empty"' : ""}>
+      ${i.length ? `<div class="chips tight">${i.map((x) => pick("text", x, x, a.text === x)).join("")}</div>` : ""}
+      <label for="mx_min">For how many minutes?</label><div class="chips tight">${[10, 15, 20, 30, 45, 60].map((n) => pick("min", n, String(n), +a.min === n)).join("")}</div>
+      <input class="text" type="number" inputmode="numeric" min="1" max="240" id="mx_min" value="${app.esc(a.min)}">
+      <p class="ask-line">When in the morning?</p><div class="chips tight">${pick("where", "word", "After the Word", a.where === "word")}${pick("where", "ready", "Once I'm ready", a.where !== "word")}</div>
+      <p class="ask-line">Which mornings?</p><div class="chips tight">${[["today", "Today"], ["tomorrow", "Tomorrow"], ["every", "Every morning"]].map(([k, n]) => pick("on", k, n, a.on === k)).join("")}</div>
+      ${a.say ? `<p class="say" role="alert">${a.say}</p>` : ""}
+      <div class="two"><button class="btn" data-m="xsave">Save</button><button class="btn soft" data-m="xclose">Cancel</button></div>
+      ${a.id ? '<button class="btn soft" data-m="xdrop">Take it off my morning</button>' : ""}</section>`;
+  }
+  function addCard(r, l) {
+    if (adding) return addForm();
+    const all = [["today", "Today"], ["tomorrow", "Tomorrow"], ["every", "Every morning"]].flatMap(([on, n]) => listOn(on).map((e) => ({ e, on, n }))), mine = extras(r), up = mine.length ? Plan.upBy(Plan.tasksFor(r), mine, S(), l) : null;
+    return `<section class="card"><h2>Add to your morning</h2>${all.length ? `<ul class="rows">${all.map(({ e, on, n }) => `<li class="row"><span><b>${app.esc(extraName(e))}</b><small>${e.min} min, ${e.where === "word" ? "after the Word" : "once you are ready"}. ${n}</small></span><button class="small" data-m="xedit" data-k="${e.id}" data-v="${on}">Change</button></li>`).join("")}</ul>` : ""}
+      <div class="two"><button class="btn soft" data-m="xnew" data-k="lcl">LCL work</button><button class="btn soft" data-m="xnew" data-k="asera">Asēra work</button></div>
+      <button class="btn soft" data-m="xnew" data-k="own">Something else</button>
+      ${up !== null ? `<p>Up by ${c(up)} gives everything its full time. Later than that, each one gets a little shorter.</p>` : ""}</section>`;
+  }
+
   function plan(wake) {
     const r = day(), up = Plan.min(row("Taps").awake), w = wake === undefined ? up : wake;
-    return w === null ? null : Plan.morning({ tasks: Plan.tasksFor(r), settings: S(), wake: w, leave: leaving(r), done: row("Mornings"), now: wake === undefined ? nowMin() : w });
+    return w === null ? null : Plan.morning({ tasks: sequence(r), extras: extras(r), settings: S(), wake: w, leave: leaving(r), done: did(), now: wake === undefined ? nowMin() : w });
   }
 
   // One circle for the whole app. from and to are minutes; the sun moves by itself.
@@ -42,14 +86,14 @@ window.Daily = (function () {
   const lock = '<svg class="lock" viewBox="0 0 24 24" role="img" aria-label="locked"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
   const taskList = (p, n) => {
     const l = p.items.filter((i) => i.state === "next"), locked = p.items[0].state === "now";
-    return `<ul class="items">${l.slice(0, n).map((i) => item(HUE[i.key], c(i.start), Plan.TASKS[i.key].name, `<small>${i.min} min</small>${locked ? lock : ""}`)).join("")}</ul>`;
+    return `<ul class="items">${l.slice(0, n).map((i) => item(hueOf(i.key), c(i.start), nameOf(i.key), `<small>${i.min} min</small>${locked ? lock : ""}`)).join("")}</ul>`;
   };
   function current(p) {
     const i = p.items.find((x) => x.state === "now");
-    return ring(HUE[i.key], Plan.TASKS[i.key].name, "", i.over ? "Move on when you are ready" : "until " + c(i.start + i.min), i.start, i.start + i.min) +
+    return ring(hueOf(i.key), nameOf(i.key), "", i.over ? "Move on when you are ready" : "until " + c(i.start + i.min), i.start, i.start + i.min) +
       (i.key === "word" ? '<button class="btn" data-m="word">Open the Word</button>' : `<button class="btn" data-m="done" data-k="${i.key}">Done, what's next?</button>`);
   }
-  const back = () => Object.keys(Plan.TASKS).some((k) => row("Mornings")[k]) ? '<button class="btn soft" data-m="back">Go back one</button>' : "";
+  const back = () => sequence(day()).some((k) => did()[k]) ? '<button class="btn soft" data-m="back">Go back one</button>' : "";
   function tools(p) {
     const i = p.items.find((x) => x.state === "now"), skip = i && i.key !== "word" ? `<button class="btn soft" data-m="skip" data-k="${i.key}">Skip this</button>` : "";
     return skip || back() ? `<div class="two">${skip}${back()}</div>` : "";
@@ -114,7 +158,7 @@ window.Daily = (function () {
       : p.late ? `Leaving at ${c(p.leaving)} works.` : `You have ${p.have} minutes. Here is the plan.`;
     const title = sleeping ? "Your morning" : p.finished ? "Look at you, ready!" : up <= usual ? "Look at you, up already!" : "Good morning";
     const bars = p.items.filter((i) => i.min);
-    const scale = bars.length ? `<section class="card scale"><div aria-hidden="true">${bars.map((i) => `<i class="h-${HUE[i.key]}" style="flex-grow:${i.min}"></i>`).join("")}</div><p><span>${c(bars[0].start)}</span><span>${l === null ? "Done by " + c(p.end) : "Leave at " + c(p.leaving)}</span></p></section>` : "";
+    const scale = bars.length ? `<section class="card scale"><div aria-hidden="true">${bars.map((i) => `<i class="h-${hueOf(i.key)}" style="flex-grow:${i.min}"></i>`).join("")}</div><p><span>${c(bars[0].start)}</span><span>${l === null ? "Done by " + c(p.end) : "Leave at " + c(p.leaving)}</span></p></section>` : "";
     const move = l === null ? "" : moving ? `<section class="card"><label for="leavetime"><h2>Leaving at</h2></label><input type="time" id="leavetime" value="${Plan.hhmm(l)}">
         <div class="two"><button class="btn" data-m="savetime" data-for="leavetime">Save</button><button class="btn soft" data-m="unmove">Usual time</button></div></section>`
       : '<button class="btn soft" data-m="move">Change leaving time</button>';
@@ -125,7 +169,7 @@ window.Daily = (function () {
     const words = again || look ? `<div class="two">${again}${look}</div>` : "";
     return `<header><div><h1>${title}</h1><p>${lead}</p></div></header>
       <div class="cols even"><section class="main">${main}${sleeping ? "" : tools(p)}</section>
-      <section class="side">${scale}${rest}${!sleeping && p.items[0].state === "now" && rest ? '<p class="mid">These open after the Word.</p>' : ""}${p.spare && !sleeping ? bonus(p) : ""}${move}${words}${!sleeping && p.items[0].state === "done" ? Areas.spirit() : ""}</section></div>`;
+      <section class="side">${scale}${rest}${!sleeping && p.items[0].state === "now" && rest ? '<p class="mid">These open after the Word.</p>' : ""}${addCard(r, l)}${p.spare && !sleeping ? bonus(p) : ""}${move}${words}${!sleeping && p.items[0].state === "done" ? Areas.spirit() : ""}</section></div>`;
   }
 
   // --------------------------------------------------------------- Settings
@@ -151,8 +195,22 @@ window.Daily = (function () {
       Word.open(today(), !!p && p.short, i && i.state === "now" && !i.over ? c(i.start + i.min) : ""); app.go("morning");
     },
     answers() { Word.look(); },
-    done(b) { put("Mornings", { [b.dataset.k]: Plan.hhmm(nowMin()) }); }, skip(b) { put("Mornings", { [b.dataset.k]: Plan.hhmm(nowMin()) + " skip" }); },
-    back() { const l = Plan.tasksFor(day()).filter((k) => row("Mornings")[k]).pop(); if (l) put("Mornings", { [l]: "" }); },
+    done(b) { mark(b.dataset.k, Plan.hhmm(nowMin())); }, skip(b) { mark(b.dataset.k, Plan.hhmm(nowMin()) + " skip"); },
+    back() { const d = did(), l = sequence(day()).filter((k) => d[k]).pop(); if (l) mark(l, ""); },
+    xnew(b) { const late = nowMin() >= 720 && Plan.tasksFor(day()).some((k) => did()[k]) || nowMin() >= 840; adding = { id: "", area: b.dataset.k, text: "", min: 20, where: "ready", on: late ? "tomorrow" : "today", was: "" }; },
+    xedit(b) { const e = listOn(b.dataset.v).find((x) => x.id === b.dataset.k); if (e) adding = Object.assign({}, e, { on: b.dataset.v, was: b.dataset.v }); },
+    xset(b) { adding[b.dataset.k] = b.dataset.v; adding.say = ""; }, xclose() { adding = null; },
+    xsave() {
+      const a = adding, text = a.text.trim(), m = Math.round(+a.min);
+      if (a.area === "own" && !text) { a.say = "Give it a name first."; return; }
+      if (!(m >= 1 && m <= 240)) { a.say = "Choose between 1 and 240 minutes."; return; }
+      const e = { id: a.id || "x" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), area: a.area, text, min: m, where: a.where }, l = listOn(a.on), at = l.findIndex((x) => x.id === e.id);
+      if (at < 0 && l.length >= 8) { a.say = "That is eight already. Take one off first."; return; }
+      if (a.was && a.was !== a.on) keepList(a.was, listOn(a.was).filter((x) => x.id !== e.id));
+      if (at < 0) l.push(e); else l[at] = e;
+      keepList(a.on, l); adding = null;
+    },
+    xdrop() { keepList(adding.was, listOn(adding.was).filter((x) => x.id !== adding.id)); adding = null; },
     offer() { offer++; }, move() { moving = true; }, unmove() { moving = false; put("Mornings", { leave: "" }); },
     dont() { ask = null; }, untap() { put("Taps", { [edit]: "" }); edit = null; },
     savetime(b) {
@@ -171,11 +229,12 @@ window.Daily = (function () {
     },
     // The Word is read and answered, so the rest of the morning opens.
     wordDone(d) { if (!((Store.t.Mornings[d] || {}).word)) Store.put("Mornings", { [d]: { word: Plan.hhmm(nowMin()) } }); },
-    reset() { Word.close(); ask = edit = null; moving = false; },
+    reset() { Word.close(); ask = edit = adding = null; moving = false; },
+    input(el) { if (adding && /^mx_/.test(el.id)) adding[el.id.slice(3)] = el.value; },
     click(b) {
       if (b.dataset.tap) { tap(b.dataset.tap); return true; }
       if (b.dataset.m) { DO[b.dataset.m](b); return true; }
-      if (b.dataset.tab) { ask = edit = null; moving = false; }
+      if (b.dataset.tab) { ask = edit = adding = null; moving = false; }
       return false;
     },
     change(el) {

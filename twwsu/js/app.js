@@ -87,7 +87,7 @@
       <section class="card"><h2>Your file</h2><p>Keep a copy of your dates and answers, or bring in a copy.</p>
         <button class="btn" data-do="backup">Save a copy</button>
         <label class="btn soft" for="file">Bring in a file</label><input type="file" id="file" class="hide" accept=".json,application/json">
-      </section>${Word.settings()}${Daily.settings()}</div>`;
+      </section>${Word.settings()}${Daily.settings()}</div><p class="mid">Version ${VERSION}</p>`;
   }
 
   // Google's button is drawn by Google, so it is placed after our own drawing.
@@ -118,6 +118,17 @@
 
   // ---------------------------------------------------------------- drawing
   let shown = "";
+  const VERSION = Number(($('meta[name="twwsu-version"]') || {}).content) || 0;
+  // Phones hold on to old files. Each time she opens the app it asks if there is a newer one,
+  // and takes it only when nothing is being written.
+  async function newer() {
+    try {
+      const m = /name="twwsu-version" content="(\d+)"/.exec(await (await fetch("./?t=" + Date.now(), { cache: "no-store" })).text()), v = m ? +m[1] : 0;
+      if (v <= VERSION || sessionStorage.getItem("twwsu_version") === String(v)) return;
+      if (pressing || choosing() || Word.screen() || $("main textarea, main [id^=f_], main #mx, main #callme")) return;
+      sessionStorage.setItem("twwsu_version", String(v)); location.replace("./?v=" + v);
+    } catch (e) { /* no connection: what is here keeps working */ }
+  }
   function draw() {
     const main = $("main"), at = document.activeElement;
     // Remember where she is, so a save arriving from another device never moves her.
@@ -196,13 +207,14 @@
       draw();
     }
   });
-  document.addEventListener("input", (e) => Areas.input(e.target));
+  document.addEventListener("input", (e) => { Areas.input(e.target); Daily.input(e.target); });
   document.addEventListener("keydown", (e) => { if (e.target.id === "note" && e.key === "Enter") e.target.blur(); });
 
   // Left open past midnight or for a week: it opens on today.
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && ui.seen !== today()) { ui.seen = today(); keepNote(); DO.today(); ui.tab = "now"; ui.settings = false; Daily.reset(); Areas.top(); draw(); }
     else if (document.hidden) keepNote();
+    if (!document.hidden) newer();
   });
 
   // A redraw between pressing and letting go would swallow her tap, so saves
@@ -220,5 +232,6 @@
   Areas.start({ esc, icon, long, full, go: (tab) => { ui.tab = tab; ui.settings = false; } });
   Daily.start({ ui, draw, icon, esc, go: (tab) => { ui.tab = tab; ui.settings = false; } });
   draw();
+  newer();
   Store.sync();
 })();

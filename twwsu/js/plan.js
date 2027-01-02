@@ -32,6 +32,23 @@
   }
   const tasksFor = (r) => r.type === "after" ? ["word", "bath", "room"] : r.type === "night" ? ["word", "bath", "eat", "pack"] : ["word", "exercise", "bath", "dress", "room"];
 
+  /* What she adds herself: { id, area, text, min, where }. where "word" comes straight after
+     the Word, anything else once she is ready. One added after that point comes next. */
+  function sequence(base, extras, done) {
+    const own = new Set(extras.map((e) => e.id)), ids = (w) => extras.filter((e) => (e.where === "word") === w).map((e) => e.id), i = base.indexOf("word") + 1;
+    const l = [...base.slice(0, i), ...ids(true), ...base.slice(i), ...ids(false)], at = l.reduce((a, k, n) => min(done[k]) !== null ? n : a, -1);
+    const missed = l.slice(0, at + 1).filter((k) => own.has(k) && min(done[k]) === null);
+    return [...l.slice(0, at + 1).filter((k) => !missed.includes(k)), ...missed, ...l.slice(at + 1)];
+  }
+  // The latest she can be up and still give everything its full time.
+  const upBy = (base, extras, s, leave) => leave === null ? null : leave - base.reduce((a, k) => a + minutes(s, k), 0) - extras.reduce((a, e) => a + e.min, 0);
+  // A list kept as text in the Sheet. Anything odd in it is left out.
+  function readList(text) {
+    let l; try { l = JSON.parse(text || "[]"); } catch (e) { l = []; }
+    return (Array.isArray(l) ? l : []).filter((e) => e && /^x\w{3,14}$/.test(e.id) && e.min >= 1 && e.min <= 240).slice(0, 8)
+      .map((e) => ({ id: e.id, area: ["lcl", "asera"].includes(e.area) ? e.area : "own", text: String(e.text || "").slice(0, 60), min: Math.round(e.min), where: e.where === "word" ? "word" : "ready" }));
+  }
+
   // Shares a number of minutes by weight. Nobody gets more than their cap, and
   // the whole minutes always add up to exactly what was shared.
   function share(weights, caps, total) {
@@ -51,11 +68,12 @@
   }
 
   /* The shrinking morning.
-     o: { tasks: ["word",...], settings, wake, leave (or null), done: { word: "05:43", exercise: "05:44 skip" }, now }
+     o: { tasks: ["word",...], extras: [her own], settings, wake, leave (or null), done: { word: "05:43", exercise: "05:44 skip" }, now }
      Every finish recalculates what is left, so early shares minutes and late shrinks them. */
   function morning(o) {
     const { wake, leave, done = {}, now = wake } = o, keys = o.tasks;
-    const full = (k) => minutes(o.settings, k), small = (k) => TASKS[k].short;
+    const own = Object.fromEntries((o.extras || []).map((e) => [e.id, e.min]));
+    const full = (k) => own[k] || minutes(o.settings, k), small = (k) => own[k] ? 0 : TASKS[k].short;
     const add = (l, f) => l.reduce((a, k) => a + f(k), 0);
     const short = leave !== null && leave - wake < 45;
     const least = add(keys, small);
@@ -114,6 +132,6 @@
     return p && !taps[p] ? p : null;
   }
 
-  const api = { TASKS, TIMES, min, hhmm, clock, time, minutes, leaveFor, tasksFor, share, morning, tapName, order, ASK, guess, nextTap, missed, reviewsOnly };
+  const api = { TASKS, TIMES, min, hhmm, clock, time, minutes, leaveFor, tasksFor, sequence, upBy, readList, share, morning, tapName, order, ASK, guess, nextTap, missed, reviewsOnly };
   if (typeof module !== "undefined") module.exports = api; else root.Plan = api;
 })(typeof window !== "undefined" ? window : globalThis);

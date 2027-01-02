@@ -318,6 +318,8 @@ header[class*="h-"] { align-items: center; }
 
 .scripture { font-style: italic; font-size: 17px; } .tint .scripture { color: var(--ink); } .word-over .scripture { color: #fff; font-size: 17px; margin-bottom: 6px; } .word-over blockquote.most-long { font-size: 19px; line-height: 1.42; } .word-over sup { color: #CBD3BE; font-style: normal; } .credit { font-weight: 600; } sup { font: 600 11px Figtree, sans-serif; margin-right: 3px; line-height: 0; }
 
+#mx { gap: 10px; } #mx label, .ask-line { font-weight: 600; color: var(--ink); } #mx_min { max-width: 130px; }
+
 /* ------------------------------------------------------------------- menu */
 nav { inset: auto 12px calc(12px + env(safe-area-inset-bottom)); border-radius: 24px; padding: 6px; background: var(--forest); box-shadow: 0 0 0 2px var(--bg), 0 10px 26px rgba(31,44,30,.22); }
 nav button { border-radius: 18px; color: #DDE2D3; } nav button[aria-current] { background: var(--blush); color: var(--ink); font-weight: 600; } .me, .more { display: none; }

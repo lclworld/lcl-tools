@@ -77,3 +77,28 @@ test("Church Sunday says Reviews done, and a missed tap is noticed", () => {
   assert.equal(P.missed("home", R({}, "2027-06-09"), { work: "07:00" }), "closed");
   assert.equal(P.missed("home", R({}, "2027-06-09"), { closed: "17:00" }), null);
 });
+
+const X = (id, min, where) => ({ id, area: "lcl", text: "", min, where });
+test("her own work joins the morning and she still leaves on time", () => {
+  const ex = [X("xlcl1", 30), X("xown1", 10, "word")], tasks = P.sequence(all, ex, {});
+  assert.deepEqual(tasks, ["word", "xown1", "exercise", "bath", "dress", "room", "xlcl1"]);
+  for (let w = 240; w <= 480; w++) { const p = P.morning({ tasks, extras: ex, settings: {}, leave: 390, wake: w, now: w }), sum = p.items.reduce((a, i) => a + (i.min || 0), 0), have = 390 - w; assert.equal(sum, have >= 130 ? 130 : have >= 45 ? have : 30, P.hhmm(w)); }
+  assert.deepEqual(mins(P.morning({ tasks, extras: ex, settings: {}, leave: 390, wake: 240, now: 240 })), [20, 10, 20, 25, 15, 10, 30]);
+  assert.deepEqual(mins(P.morning({ tasks, extras: ex, settings: {}, leave: 390, wake: 360, now: 360 })), [3, "skip", "skip", 15, 10, 2, "skip"]);
+  assert.equal(P.clock(P.upBy(all, ex, {}, 390)), "4:20"); assert.equal(P.upBy(all, ex, {}, null), null);
+});
+test("something added late comes next, and is never passed by", () => {
+  assert.deepEqual(P.sequence(all, [X("xown1", 10, "word")], { word: "05:20", exercise: "05:40" }), ["word", "exercise", "xown1", "bath", "dress", "room"]);
+  const done = Object.fromEntries(all.map((k) => [k, "06:00"])), p = P.morning({ tasks: P.sequence(all, [X("xown1", 10, "word")], done), extras: [X("xown1", 10, "word")], settings: {}, leave: 390, wake: 300, done, now: 365 });
+  assert.equal(p.finished, false); assert.deepEqual(mins(p).pop(), 10);
+});
+test("a saved list survives rubbish", () => {
+  assert.deepEqual(P.readList("nope"), []); assert.deepEqual(P.readList(""), []); assert.deepEqual(P.readList('{"a":1}'), []);
+  assert.deepEqual(P.readList('[{"id":"xabc1","area":"odd","text":"Call","min":15},{"id":"word","min":5},{"id":"xabc2","min":900},null]'), [{ id: "xabc1", area: "own", text: "Call", min: 15, where: "ready" }]);
+});
+test("every file of the app carries the same version, and nothing it needs is left out of the release", () => {
+  const fs = require("node:fs"), dir = __dirname + "/../", html = fs.readFileSync(dir + "index.html", "utf8"), v = /twwsu-version" content="(\d+)"/.exec(html)[1];
+  const files = [...html.matchAll(/(?:src|href)="((?:js\/|app)[^"]+)"/g)].map((m) => m[1]); assert.ok(files.length > 12); files.forEach((f) => { assert.ok(f.endsWith("?v=" + v), f); fs.accessSync(dir + f.split("?")[0]); });
+  const sent = require("node:child_process").execSync("git ls-files --cached --others --exclude-standard .", { cwd: dir }).toString().split("\n");
+  if (sent.length > 2) for (let i = 1; i <= 66; i++) assert.ok(sent.includes("bible/" + i + ".json"), i + ".json would not be released");
+});
