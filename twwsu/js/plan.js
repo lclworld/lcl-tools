@@ -12,7 +12,7 @@
     eat: { name: "Eat", full: 20, short: 10 },
     pack: { name: "Pack your bag", full: 10, short: 5 }
   };
-  const TIMES = { up: ["Usual time up", "05:00"], leave: ["Leave home", "06:30"], reviews: ["Leave for weekend reviews", "07:30"], church: ["Leave for church, no reviews", "08:30"] };
+  const TIMES = { up: ["Usual time up", "05:00"], leave: ["Leave home", "06:30"], reviews: ["Leave for weekend reviews", "07:30"], church: ["Leave for church, no reviews", "08:30"], rush: ["On Cover, visiting hours start", "15:45"] };
 
   const min = (t) => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ""); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
   const hhmm = (m) => { m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };

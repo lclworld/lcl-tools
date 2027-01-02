@@ -20,7 +20,7 @@
   const icon = (n) => `<svg aria-hidden="true" viewBox="0 0 24 24">${ICON[n]}</svg>`;
 
   const TABS = [["now", "Today"], ["morning", "Morning"], ["evening", "Evening"], ["life", "Life"], ["month", "Month"]];
-  const SCREEN = { now: () => Daily.now(), morning: () => Daily.morning(), evening: () => Areas.evening(), life: () => Areas.life(), month: () => ui.settings ? settings() : month() };
+  const SCREEN = { now: () => Daily.now(), morning: () => Daily.morning(), evening: () => Areas.evening().replace("</header>", () => "</header>" + Cover.pack()), life: () => Areas.life(), month: () => ui.settings ? settings() : month() };
 
   const today = () => Days.today();
   const ui = { tab: "now", settings: false, ym: today().slice(0, 7), day: today(), seen: today(), range: null, undo: null, said: "", confirm: false };
@@ -125,7 +125,7 @@
     try {
       const m = /name="twwsu-version" content="(\d+)"/.exec(await (await fetch("./?t=" + Date.now(), { cache: "no-store" })).text()), v = m ? +m[1] : 0;
       if (v <= VERSION || sessionStorage.getItem("twwsu_version") === String(v)) return;
-      if (pressing || choosing() || Word.screen() || $("main textarea, main [id^=f_], main #mx, main #callme")) return;
+      if (pressing || choosing() || Word.screen() || $("main textarea, main [id^=f_], main #mx, main #cv_typed, main #callme")) return;
       sessionStorage.setItem("twwsu_version", String(v)); location.replace("./?v=" + v);
     } catch (e) { /* no connection: what is here keeps working */ }
   }
@@ -186,7 +186,7 @@
     const b = e.target.closest("button"); if (!b) return;
     const { tab, day, type } = b.dataset;
     keepNote();
-    if (Word.click(b) || Daily.click(b) || Areas.click(b)) { /* handled there */ }
+    if (Word.click(b) || Cover.click(b) || Daily.click(b) || Areas.click(b)) { /* handled there */ }
     else if (tab) { if (tab === "life" && ui.tab === "life") Areas.top(); ui.tab = tab; ui.settings = false; ui.range = null; ui.undo = null; }
     else if (day) {
       if (ui.range && !ui.range.to) { ui.range = day < ui.range.from ? { from: day, to: ui.range.from } : { from: ui.range.from, to: day }; }
@@ -207,7 +207,7 @@
       draw();
     }
   });
-  document.addEventListener("input", (e) => { Areas.input(e.target); Daily.input(e.target); });
+  document.addEventListener("input", (e) => { Areas.input(e.target); Daily.input(e.target); Cover.input(e.target); });
   document.addEventListener("keydown", (e) => { if (e.target.id === "note" && e.key === "Enter") e.target.blur(); });
 
   // Left open past midnight or for a week: it opens on today.
@@ -230,6 +230,7 @@
   Store.onchange = () => { if (pressing || choosing()) owed = true; else draw(); };
   Word.start({ draw, icon, esc, full, time: () => Plan.hhmm(new Date().getHours() * 60 + new Date().getMinutes()), done: (d) => Daily.wordDone(d) });
   Areas.start({ esc, icon, long, full, go: (tab) => { ui.tab = tab; ui.settings = false; } });
+  Cover.start({ esc });
   Daily.start({ ui, draw, icon, esc, go: (tab) => { ui.tab = tab; ui.settings = false; } });
   draw();
   newer();

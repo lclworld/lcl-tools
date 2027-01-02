@@ -147,7 +147,7 @@ window.Daily = (function () {
     const r = day(), taps = row("Taps"), [left, right] = doing(r, taps);
     const card = ask ? timeCard("asktime", Plan.ASK[ask], Plan.hhmm(Math.min(Plan.guess(ask, r, S()), nowMin())), '<button class="btn soft" data-m="dont">Not now</button>')
       : edit ? timeCard("edittime", Plan.tapName(edit, r), Plan.hhmm(Plan.min(taps[edit])), '<button class="btn soft" data-m="untap">Take it off</button>') : "";
-    return Home.show(r, taps, tapGrid(r, taps), card, left, right);
+    return Home.show(r, taps, tapGrid(r, taps), card + Cover.today(), left, right);
   }
 
   // ---------------------------------------------------------------- Morning
@@ -168,7 +168,7 @@ window.Daily = (function () {
     const again = !sleeping && p.items[0].state === "done" ? '<button class="btn soft" data-m="word">Open the Word</button>' : "";
     const look = Word.hasAnswers() ? '<button class="btn soft" data-m="answers">Your answers</button>' : "";
     const words = again || look ? `<div class="two">${again}${look}</div>` : "";
-    return `<header><div><h1>${title}</h1><p>${lead}</p></div></header>
+    return `<header><div><h1>${title}</h1><p>${lead}</p></div></header>${Cover.laptop()}
       <div class="cols even"><section class="main">${main}${sleeping ? "" : tools(p)}</section>
       <section class="side">${scale}${rest}${!sleeping && p.items[0].state === "now" && rest ? '<p class="mid">After the Word, choose any order you like.</p>' : ""}${addCard(r, l)}${p.spare && !sleeping ? bonus(p) : ""}${Areas.running()}${move}${words}${!sleeping && p.items[0].state === "done" ? Areas.spirit() : ""}</section></div>`;
   }
@@ -231,7 +231,7 @@ window.Daily = (function () {
     },
     // The Word is read and answered, so the rest of the morning opens.
     wordDone(d) { if (!((Store.t.Mornings[d] || {}).word)) Store.put("Mornings", { [d]: { word: Plan.hhmm(nowMin()) } }); },
-    reset() { Word.close(); ask = edit = adding = null; moving = false; },
+    reset() { Word.close(); Cover.reset(); ask = edit = adding = null; moving = false; },
     input(el) { if (adding && /^mx_/.test(el.id)) adding[el.id.slice(3)] = el.value; },
     click(b) {
       if (b.dataset.tap) { tap(b.dataset.tap); return true; }

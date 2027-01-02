@@ -53,6 +53,7 @@ window.Areas = (function () {
     seen: ["Prophecies", "I see it happening", [["note", "What are you seeing?", "area"], ["date", "When", "date"]], "note"],
     confession: ["Confessions", "A confession", [["words", "The words", "area"], ["area", "What it speaks to", AREAS]], "words"],
     moment: ["Moments", "Something happened", [["situation", "What kind of moment?", "text", () => same([...new Set(rows("Moments", "moment").map((m) => m.situation).filter(Boolean))].slice(0, 8))], ["happened", "What happened", "area"], ["reacted", "How I reacted", "area"], ["next", "Next time I will", "area"], ["date", "When", "date"]], "situation"],
+    learn: ["Moments", "Something to learn", [["name", "What"], ["note", "Where or how", "area"]], "name"],
     sleep: ["Body", "Last night", [["hours", "Hours slept", "num"]], "hours"],
     room: ["Medicine", "Walk in ready", [["what", "Where", same(["Ward round", "Presentation", "Theatre", "Meeting"])], ["say", "The one thing I will say or do", "area"], ["date", "When", "date"]], "say"],
     rotation: ["Medicine", "A rotation", [["name", "Rotation"], ["date", "Starts", "date"], ["end", "Ends", "date"], ["aim", "What I want from it", "area"]], "name"],
@@ -322,6 +323,7 @@ window.Areas = (function () {
         add("moment", "Something happened") + (nt.length ? card("Next time I will", list(nt.map((m) => line(m, m.next, m.situation))), "tint") : card("Next time", "<p>When something shakes you, write what happened, how you reacted and what you will do next time. If it comes again, your own words will be waiting.</p>")) +
         (ms.some((m) => m.note) ? card("In your words", `<ul class="rows">${ms.filter((m) => m.note).sort((a, b) => a.id < b.id ? 1 : -1).slice(0, 8).map((m) => `<li class="row"><span><b>${esc(m.note)}</b><small>${m.mood}, ${short(m.date)}</small></span></li>`).join("")}</ul>`) : "") +
         card("Two weeks", strip(ds.map((d) => { const m = of(d), n = m ? MOODS.indexOf(m.mood) + 1 : 0; return `<span title="${app.full(d)}${m ? ", " + m.mood : ""}"><i style="height:${n * 20}%"></i><small>${+d.slice(8)}</small></span>`; })) + `<p>${top && why[top] > 1 ? top + " comes up most on the harder days." : "Taller is lighter."}</p>`) +
+        card("Things I want to learn", list(rows("Moments", "learn").filter((l) => !l.did).map((l) => line(l, l.name, l.note)), "Save them here. They are offered to you in the calm hours on Cover.") + add("learn", "Add something to learn")) +
         (all.length ? card("What happened", list(all.slice(0, 20).map((m) => line(m, m.situation, [short(m.date), m.reacted].filter(Boolean).join(". "))))) : "");
     },
     medicine() {
@@ -446,6 +448,23 @@ window.Areas = (function () {
 
   // ------------------------------------------------------------------- taps
   const evening_ = (v) => put("Evenings", today(), v), bedDay = () => now() < 720 ? Days.add(today(), -1) : today();
+  // What she can do in the calm hours on Cover, and taking it off its own list when it is finished.
+  function jobs(kind) {
+    if (kind === "learn") return rows("Moments", "learn").filter((l) => !l.did).map((l) => ({ id: "learn:" + l.id, text: l.name, min: 30 }));
+    if (kind === "lcl") { const seen = {}; return work().filter((w) => !seen[w.id] && (seen[w.id] = 1)).map((w) => ({ id: "work:" + w.id, text: (w.breaks ? "Reply" : w.part) + ": " + w.title, min: w.min })).concat(rows("Lcl", "client").filter((c) => c.next && c.stage !== "Delivered").map((c) => ({ id: "client:" + c.id, text: c.name + ": " + c.next, min: 20 }))); }
+    if (kind === "asera") return rows("Asera", "buyer").filter((b) => b.next).map((b) => ({ id: "buyer:" + b.id, text: b.name + ": " + b.next, min: 20 }))
+      .concat(rows("Asera", "launch").filter((l) => !l.date || l.date >= today()).flatMap((l) => { const i = steps(l).findIndex((x) => !x.done); return i < 0 ? [] : [{ id: "step:" + l.id + ":" + i, text: l.name + ": " + steps(l)[i].text, min: 30 }]; }));
+    return [];
+  }
+  function finish(kind, id, text) {
+    if (!jobs(kind).some((j) => j.id === id && j.text === text)) return; // already done somewhere else
+    const [what, key, i] = id.split(":");
+    if (what === "learn") put("Moments", key, { did: today() });
+    if (what === "work") DO.workdone({ id: key });
+    if (what === "client") put("Lcl", key, { next: "", date: "" });
+    if (what === "buyer") put("Asera", key, { next: "", date: "" });
+    if (what === "step") DO.step({ id: key, i });
+  }
   const DO = {
     add(d) { openForm(d.k, "", d.v ? JSON.parse(d.v) : {}); }, edit(d) { const c = d.k === "chore" && chores().find((x) => x.id === d.id); const i = d.k === "stock" && stock().find((x) => x.id === d.id); openForm(d.k, d.id, i ? { name: i.name, group: i.group, level: i.level, cost: i.cost ? String(i.cost) : "" } : c ? { name: c.name, place: c.place, every: String(c.every), date: c.date } : undefined); }, cancel() { form = null; },
     pick(d) { form.v[d.f] = form.v[d.f] === d.v ? "" : d.v; }, save, sleepform() { openForm("sleep", today(), { hours: body().hours || "" }); },
@@ -485,7 +504,7 @@ window.Areas = (function () {
 
   return {
     AREA, hue, on, running, spirit, evening, life, menu,
-    kit: { act, card, rows, body, set, esc, many, asks, askRow, moodCard, MOODS, moodOf, ticks, sleepOf, nextTimes, tonight, whole, scripture, wording, said, numbered, tooLong, todaysProphecy, todaysConfession, WORK, heavy: isHeavy, name: nameOf, all: () => allDay, app: () => app, long: (d) => app.long(d) },
+    kit: { jobs, finish, act, card, rows, body, set, esc, many, asks, askRow, moodCard, MOODS, moodOf, ticks, sleepOf, nextTimes, tonight, whole, scripture, wording, said, numbered, tooLong, todaysProphecy, todaysConfession, WORK, heavy: isHeavy, name: nameOf, all: () => allDay, app: () => app, long: (d) => app.long(d) },
     start(a) { app = a; },
     inside: () => !!at && !week,
     view: () => at + (form ? "form" + form.kind : "") + week,
