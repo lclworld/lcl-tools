@@ -170,7 +170,7 @@ window.Daily = (function () {
     const words = again || look ? `<div class="two">${again}${look}</div>` : "";
     return `<header><div><h1>${title}</h1><p>${lead}</p></div></header>
       <div class="cols even"><section class="main">${main}${sleeping ? "" : tools(p)}</section>
-      <section class="side">${scale}${rest}${!sleeping && p.items[0].state === "now" && rest ? '<p class="mid">After the Word, choose any order you like.</p>' : ""}${addCard(r, l)}${p.spare && !sleeping ? bonus(p) : ""}${move}${words}${!sleeping && p.items[0].state === "done" ? Areas.spirit() : ""}</section></div>`;
+      <section class="side">${scale}${rest}${!sleeping && p.items[0].state === "now" && rest ? '<p class="mid">After the Word, choose any order you like.</p>' : ""}${addCard(r, l)}${p.spare && !sleeping ? bonus(p) : ""}${Areas.running()}${move}${words}${!sleeping && p.items[0].state === "done" ? Areas.spirit() : ""}</section></div>`;
   }
 
   // --------------------------------------------------------------- Settings

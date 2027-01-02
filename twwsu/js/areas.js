@@ -3,15 +3,15 @@
 window.Areas = (function () {
   "use strict";
   const L = Life;
-  let app, at = "", form = null, undo = null, week = false, allDay = false;
+  let app, at = "", form = null, undo = null, week = false, allDay = false, shop = false, names = false;
   const AREA = {
     words: ["Prophecies", "gold"], confess: ["Confessions", "violet"], mind: ["Mind", "berry"], body: ["Body", "green"],
-    home: ["Home and self care", "olive"], house: ["My space", "green"], people: ["People", "rose"], gifts: ["Gifting", "plum"], money: ["Money", "orange"],
+    home: ["Home and self care", "olive"], house: ["My space", "green"], stock: ["Restock", "orange"], people: ["People", "rose"], gifts: ["Gifting", "plum"], money: ["Money", "orange"],
     medicine: ["Medicine", "teal"], lcl: ["LCL", "teal"], asera: ["Asēra", "teal"]
   };
   // She comes first. Work is last, and stays behind one door.
   const WORK = ["medicine", "lcl", "asera"];
-  const FAMILY = [["Soul", ["words", "confess"]], ["Mind and body", ["mind", "body"]], ["Life", ["home", "house", "people", "gifts", "money"]], ["Work", WORK]];
+  const FAMILY = [["Soul", ["words", "confess"]], ["Mind and body", ["mind", "body"]], ["Life", ["home", "house", "stock", "people", "gifts", "money"]], ["Work", WORK]];
   const KEYS = Object.keys(AREA), hue = (a) => "h-" + (AREA[a] || ["", "teal"])[1];
 
   // ---------------------------------------------------------------- records
@@ -76,7 +76,7 @@ window.Areas = (function () {
     meet: ["People", "Time together", [["name", "With", "text", who], ["what", "What", "text", () => same(["Date night", "Girls time out", "Family time", "A visit"])], ["date", "When", "date", () => L.freeEvenings(Store.days, today(), 4, taken()).map((d) => [d, app.full(d)])]], "date"],
     gift: ["Gifts", "A gift", [["name", "For", "text", who], ["what", "What"], ["occasion", "Occasion", "text", () => same(["Birthday", "Just because", "Christmas", "Thank you"])], ["date", "When", "date"], ["amount", "Cost, GHS", "num"], ["stage", "Where it stands", same(["Idea", "Bought", "Given"])]], "name"],
     hair: ["Care", "Hair", [["name", "Style"], ["date", "Done on", "date"], ["keep", "Keep for, in days", "num", () => same(["10", "14", "21"])], ["note", "Next style or note", "area"]], "name"],
-    get: ["Care", "Needed at home", [["name", "What"]], "name"],
+    stock: ["Care", "Something for the house", [["name", "What"], ["level", "How is it", [["low", "Low"], ["out", "Finished"], ["full", "Full"]]], ["group", "Group", "text", () => same([...new Set(stock().map((x) => x.group))])], ["cost", "What it usually costs, GHS. You can leave this", "num"]], "name"],
     goalsLcl: ["Settings", "LCL target", [["goal_lcl", "Revenue this year, GHS", "num"]]],
     goalsAsera: ["Settings", "Asēra target", [["goal_asera", "Sales this year, GHS", "num"]]],
     goalsMoney: ["Settings", "Money targets", [["goal_save", "Savings and investment this year, GHS", "num"], ["goal_give", "Church giving this year, USD", "num"], ["salary_day", "Day of the month salary lands", "num"], ["budget_month", "What I want to spend in a month, GHS", "num"]]],
@@ -85,7 +85,7 @@ window.Areas = (function () {
     nextstep: ["Settings", "After house job", [["med_next", "What I want next, and what it needs", "area"]]]
   };
   const TABLE_AREA = { Prophecies: "words", Confessions: "confess", Moments: "mind", Body: "body", Medicine: "medicine", Lcl: "lcl", Asera: "asera", Money: "money", People: "people", Gifts: "gifts", Care: "home" };
-  const SET_AREA = { goalsLcl: "lcl", goalsAsera: "asera", goalsMoney: "money", vitamins: "body", chore: "house", nextstep: "medicine" };
+  const SET_AREA = { goalsLcl: "lcl", goalsAsera: "asera", goalsMoney: "money", vitamins: "body", chore: "house", stock: "stock", nextstep: "medicine" };
   const WHEN = { take: 1, sale: 1, salary: 1, save: 1, spend: 1, give: 1, seen: 1, moment: 1, room: 1, ask: 1, hair: 1, prophecy: 0 };
 
   function openForm(kind, id, v) {
@@ -122,7 +122,9 @@ window.Areas = (function () {
     if (form.kind === "prophecy") { const w = v.words; PARTS.forEach((k, i) => { v[k] = w.slice(i * 2000, i * 2000 + 2000); }); }
     ["way", "stage", "type", "what"].forEach((k) => { const f = fields.find((x) => x[0] === k); if (f && !v[k] && typeof f[2] !== "string" && f[2]) v[k] = (typeof f[2] === "function" ? f[2]() : f[2])[0][0]; });
     if (form.v.of) v.of = form.v.of;
-    const id = form.id || fresh();
+    const twin = form.kind === "stock" && !form.id && stock().find((x) => x.name.toLowerCase() === v.name.toLowerCase());
+    if (form.kind === "stock") { v.level = v.level || (form.id ? "full" : "low"); v.group = v.group || (twin ? twin.group : "Other"); if (twin) { v.name = twin.name; if (!v.cost && twin.cost) v.cost = String(twin.cost); } Object.assign(v, { since: today(), was: "", later: "" }); }
+    const id = form.id || (twin ? twin.id : fresh());
     if (t !== "Body") v.kind = form.kind;
     put(t, id, v);
     if (form.kind === "gift") countGift(id);
@@ -232,6 +234,10 @@ window.Areas = (function () {
   // ---------------------------------------------------------------- Evening
   const aseraAsk = () => !rows("Asera", "ask").some((x) => x.date >= L.monday(today()));
   const chores = () => L.chores(Store.t.Care, today());
+  const stock = () => L.stock(Store.t.Care), LEVEL = { full: "Full", low: "Low", out: "Finished" };
+  const setStock = (id, v) => { const x = stock().find((i) => i.id === id); if (x) put("Care", id, Object.assign({ kind: "stock", name: x.name, group: x.group }, v)); };
+  // On Today and Morning, because that is where she notices.
+  const running = () => { const n = stock().filter((x) => x.level !== "full").length; return `<button class="btn soft" data-l="go" data-a="stock">Running low on something?${n ? " " + n + " on your list" : ""}</button>`; };
   const choreNames = (l) => l[0].place + ": " + l.map((c) => c.name[0].toLowerCase() + c.name.slice(1)).join(", ");
   const since = (c) => c.days === null ? "Not tapped yet" : c.days === 0 ? "Done today" : c.days === 1 ? "Done yesterday" : "It has been " + c.days + " days";
   const often = (n) => n === 1 ? "Every day" : n === 7 ? "Every week" : n === 14 ? "Every 2 weeks" : n === 30 ? "Every month" : "Every " + n + " days";
@@ -361,12 +367,22 @@ window.Areas = (function () {
         card("Ideas", list(["Idea", "Bought", "Given"].flatMap((s) => all.filter((g) => g.stage === s)).map((g) => line(g, g.what || "Something for " + g.name, ["For " + g.name, g.occasion, g.stage, L.num(g.amount) ? ghs(L.num(g.amount)) : ""].filter(Boolean).join(", "))), "When someone says they like a thing, save it here.") + (spent ? `<p>${ghs(spent)} on gifts this year. It is already counted in Money.</p>` : ""));
     },
     home() {
-      const h = hairNow(), hr = care("hair"), la = care("lashes"), na = care("nails"), pe = care("pedicure"), t = today(), get = rows("Care", "get").filter((g) => !g.did);
+      const h = hairNow(), hr = care("hair"), la = care("lashes"), na = care("nails"), pe = care("pedicure"), t = today();
       const plan_ = (c) => c && c.planned >= t ? "Booked for " + app.full(c.planned) : "", days7 = L.freeEvenings(Store.days, t, 10, booked("hair")).filter((d) => Days.weekday(d) !== 0);
       const simple = (k, c, text, extra) => `<li class="row"><span><b>${CARE[k]}</b><small>${[plan_(c), text].filter(Boolean).join(". ")}</small></span>${extra}</li>`;
       return card(hr ? esc(hr.name) : "Hair", hr ? `${h ? (() => { const n = L.gap(t, h.end); return Daily.ring("berry", n < 0 ? "Time to take it down" : "Days left", String(Math.max(0, n)), "ends " + short(h.end)) + (plan_(hr) ? `<p class="say">${plan_(hr)}. Brows at the same visit.</p>` : h.date ? `<p class="say">Best day: ${app.full(h.date)}${h.early ? ". It is earlier than planned because nothing later fits" : ""}</p>${act("book", "Book " + short(h.date), { k: "hair", d: h.date }, "btn")}` : "<p>No free day fits yet.</p>"); })() : ""}<p>Another day</p><div class="chips tight">${days7.slice(0, 6).map((d) => act("book", short(d), { k: "hair", d }, "chip pick" + (hr.planned === d ? " on" : ""))).join("")}</div>${hr.note ? `<p class="read">${esc(hr.note)}</p>` : ""}<div class="two">${add("hair", "New style done")}${act("edit", "Change", { k: "hair", id: hr.id }, "btn soft")}</div>` : `<p>The style, the day it was done and how long you will keep it. Your best day for the next one works itself out.</p>${add("hair", "Add my hair")}`) +
-        card("Lashes, nails and feet", `<ul class="rows">${simple("lashes", la, la ? la.off ? "Off since " + short(la.off) : "Done " + inDays(la.date) : "", la && !la.off ? act("off", "They're off", {}) : act("caredone", "Done today", { k: "lashes" }))}${simple("nails", na, na && na.date ? "Trimmed " + inDays(na.date) : "", act("caredone", "Done today", { k: "nails" }))}${simple("pedicure", pe, pe && pe.date ? "Done " + inDays(pe.date) : "", pe && pe.planned >= t ? act("caredone", "Done today", { k: "pedicure" }) : act("find", "Find a day", { k: "pedicure" }))}</ul>`) +
-        card("Needed at home", list(get.map((g) => line(g, g.name, "", act("got", "Got it", { id: g.id }))), "Food, soap, anything running low.") + add("get", "Add something"));
+        card("Lashes, nails and feet", `<ul class="rows">${simple("lashes", la, la ? la.off ? "Off since " + short(la.off) : "Done " + inDays(la.date) : "", la && !la.off ? act("off", "They're off", {}) : act("caredone", "Done today", { k: "lashes" }))}${simple("nails", na, na && na.date ? "Trimmed " + inDays(na.date) : "", act("caredone", "Done today", { k: "nails" }))}${simple("pedicure", pe, pe && pe.date ? "Done " + inDays(pe.date) : "", pe && pe.planned >= t ? act("caredone", "Done today", { k: "pedicure" }) : act("find", "Find a day", { k: "pedicure" }))}</ul>`);
+    },
+    stock() {
+      const all = stock(), s = L.shopping(all, today()), n = s.buy.length + s.later.length, price = (x) => x.cost ? ghs(x.cost) : "", sub = (x) => [LEVEL[x.level], x.group, price(x)].filter(Boolean).join(". ");
+      const row = (x, right) => `<li class="row"><button class="open" data-l="edit" data-k="stock" data-id="${x.id}"><b>${esc(x.name)}</b><small>${esc(sub(x))}</small></button>${right}</li>`;
+      if (shop) return card(s.buy.length ? "Buying today" : n ? "Nothing chosen for today" : "You have everything", (s.buy.length ? (s.total ? `<p class="big">About ${ghs(s.total)}</p>${s.unpriced ? `<p>${many(s.unpriced, "thing")} ${s.unpriced === 1 ? "has" : "have"} no price yet.</p>` : ""}` : "") + `<ul class="rows">${s.buy.map((x) => row(x, act("later", "Not today", { id: x.id }, "small quiet") + act("bought", "Got it", { id: x.id }))).join("")}</ul>` : "<p>The house is stocked.</p>"), "tint") +
+        (s.later.length ? card("Not today", `<ul class="rows">${s.later.map((x) => row(x, act("sooner", "Buy it", { id: x.id }))).join("")}</ul>`) : "") +
+        (s.got.length ? card("In your bag", `${s.spent ? `<p>About ${ghs(s.spent)}</p>` : ""}<ul class="rows">${s.got.map((x) => `<li class="row"><span><b>${esc(x.name)}</b><small>${price(x)}</small></span>${act("unbought", "Put back", { id: x.id }, "small quiet")}</li>`).join("")}</ul>`) : "") + act("shop", "Finished shopping", {}, "btn");
+      return card(n ? "To restock" : "Nothing to restock", (n ? `<ul class="rows">${s.buy.concat(s.later).map((x) => row(x, "")).join("")}</ul>` + act("shop", "Go shopping", {}, "btn") : "<p>When you see something finishing, tap it here. It waits until you have money to shop.</p>"), "tint") +
+        add("stock", "Type something else") + "<p>Tap once for Low, twice for Finished, and again for Full.</p>" +
+        [...new Set(all.map((x) => x.group))].map((g) => card(esc(g), `<div class="chips tight shelf">${all.filter((x) => x.group === g).map((x) => `<button class="chip pick lv-${x.level}" data-l="level" data-id="${x.id}">${esc(x.name)}${x.level === "full" ? "" : `<small>${LEVEL[x.level]}</small>`}</button>`).join("")}</div>`)).join("") +
+        act("names", names ? "Close the full list" : "Change names, groups and prices", {}, "btn soft") + (names ? card("Everything you keep", `<ul class="rows">${all.map((x) => row(x, "")).join("")}</ul>`) : "");
     },
     house() {
       const all = chores(), first = L.begin(all), places = [...new Set(all.map((c) => c.place))];
@@ -397,6 +413,7 @@ window.Areas = (function () {
       case "people": { const l = rows("People", "person").filter((p) => L.overdue(p, t) >= 0); return l.length ? "Time to speak to " + l.slice(0, 2).map((p) => p.name).join(" and ") : n ? "Everyone has heard from you" : "Add the people you love"; }
       case "gifts": { const o = occasions()[0]; return o ? o.name + ", " + inDays(o.date) : n ? many(n, "idea") + " kept" : "Catch a gift idea"; }
       case "home": { const h = hairNow(); return h ? "Hair: " + (L.gap(t, h.end) < 0 ? "time to take it down" : many(L.gap(t, h.end), "day") + " left") : "Hair, nails, lashes, feet"; }
+      case "stock": { const l = stock(), o = l.filter((x) => x.level === "out").length, w = l.filter((x) => x.level === "low").length; return [o && o + " finished", w && w + " low"].filter(Boolean).join(", ") || "Toiletries, groceries, water"; }
       case "house": { const l = chores(), r = l.filter((c) => c.ready).length; return r ? many(r, "thing") + " ready again" : l.some((c) => c.date) ? "Fresh so far" : "Sweeping, trash, toilet, fridge"; }
     }
   }
@@ -430,12 +447,12 @@ window.Areas = (function () {
   // ------------------------------------------------------------------- taps
   const evening_ = (v) => put("Evenings", today(), v), bedDay = () => now() < 720 ? Days.add(today(), -1) : today();
   const DO = {
-    add(d) { openForm(d.k, "", d.v ? JSON.parse(d.v) : {}); }, edit(d) { const c = d.k === "chore" && chores().find((x) => x.id === d.id); openForm(d.k, d.id, c ? { name: c.name, place: c.place, every: String(c.every), date: c.date } : undefined); }, cancel() { form = null; },
+    add(d) { openForm(d.k, "", d.v ? JSON.parse(d.v) : {}); }, edit(d) { const c = d.k === "chore" && chores().find((x) => x.id === d.id); const i = d.k === "stock" && stock().find((x) => x.id === d.id); openForm(d.k, d.id, i ? { name: i.name, group: i.group, level: i.level, cost: i.cost ? String(i.cost) : "" } : c ? { name: c.name, place: c.place, every: String(c.every), date: c.date } : undefined); }, cancel() { form = null; },
     pick(d) { form.v[d.f] = form.v[d.f] === d.v ? "" : d.v; }, save, sleepform() { openForm("sleep", today(), { hours: body().hours || "" }); },
     remove() { const t = FORM[form.kind][0], id = form.id; undo = [t, Store.put(t, { [id]: { gone: "yes" } }), id]; if (t === "Gifts") countGift(id); form = null; },
     undo() { Store.put(undo[0], undo[1]); if (undo[0] === "Gifts") countGift(undo[2]); undo = null; },
-    full(d) { opened = d.id; }, go(d) { at = d.a; form = null; week = false; undo = null; app.go("life"); }, home() { at = ""; form = null; week = false; app.go("life"); },
-    up() { if (form) form = null; else { at = ""; week = false; undo = null; } }, week() { week = true; at = ""; }, more() { allDay = true; },
+    full(d) { opened = d.id; }, go(d) { at = d.a; shop = names = false; form = null; week = false; undo = null; app.go("life"); }, home() { at = ""; form = null; week = false; app.go("life"); },
+    up() { if (form) form = null; else if (shop) shop = false; else { at = ""; week = false; undo = null; } }, week() { week = true; at = ""; }, more() { allDay = true; },
     rate(d) { const w = L.monday(today()); put("Weeks", w, { [d.a]: thisWeek()[d.a] === d.v ? "" : d.v }); },
     push(d) { const p = pushes(), has = p.includes(d.a); if (!has && p.length > 2) return; put("Weeks", L.monday(today()), { push: (has ? p.filter((x) => x !== d.a) : p.concat(d.a)).join(",") }); },
     mood(d) { const m = Store.t.Moments[slot()] || {}; put("Moments", slot(), { kind: "mood", date: today(), mood: d.v, why: m.why || "" }); },
@@ -459,11 +476,15 @@ window.Areas = (function () {
     caredone(d) { const c = care(d.k); put("Care", c ? c.id : d.k, { kind: d.k, date: today(), planned: "", off: "" }); },
     off() { const c = care("lashes"); put("Care", c.id, { off: today(), planned: L.careDay(Store.days, Days.add(today(), 1), booked("lashes")) }); },
     clean(d) { clean(d.id); }, unclean(d) { put("Care", d.id, { date: (Store.t.Care[d.id] || {}).before || "" }); },
-    got(d) { put("Care", d.id, { did: today() }); }
+    level(d) { const x = stock().find((i) => i.id === d.id), v = { full: "low", low: "out", out: "full" }[x.level]; setStock(d.id, { level: v, since: today(), was: "", later: "" }); },
+    shop() { shop = !shop; scrollTo(0, 0); }, names() { names = !names; },
+    later(d) { setStock(d.id, { later: today() }); }, sooner(d) { setStock(d.id, { later: "" }); },
+    bought(d) { const x = stock().find((i) => i.id === d.id); setStock(d.id, { level: "full", was: x.level, bought: today(), since: today() }); },
+    unbought(d) { const x = stock().find((i) => i.id === d.id); setStock(d.id, { level: x.was, was: "", bought: "" }); }
   };
 
   return {
-    AREA, hue, on, spirit, evening, life, menu,
+    AREA, hue, on, running, spirit, evening, life, menu,
     kit: { act, card, rows, body, set, esc, many, asks, askRow, moodCard, MOODS, moodOf, ticks, sleepOf, nextTimes, tonight, whole, scripture, wording, said, numbered, tooLong, todaysProphecy, todaysConfession, WORK, heavy: isHeavy, name: nameOf, all: () => allDay, app: () => app, long: (d) => app.long(d) },
     start(a) { app = a; },
     inside: () => !!at && !week,

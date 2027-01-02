@@ -102,7 +102,7 @@ window.Home = (function () {
     return `${hello(r, taps)}<div class="mine">${askName()}<section class="steps">${grid}${timeCard}</section>${word()}
       <section class="card feel">${shape("heart")}<h2>How are you, really?</h2>${K.moodCard()}${K.moodOf(today()) ? "" : "<p>There is no wrong answer.</p>"}</section>${stats()}
       <div class="left">${felt()}<div class="pair">${tonight()}${nights()}</div></div>
-      <div class="right">${most(mine)}<section class="card strip-now">${left}${right}</section>${card("Looking after you", K.ticks())}</div>
+      <div class="right">${most(mine)}<section class="card strip-now">${left}${right}</section>${card("Looking after you", K.ticks() + Areas.running())}</div>
       <div class="end">${again()}${people()}</div>
       <button class="workline" data-l="go" data-a="work">${Art.icon("work")}<span>${job ? `Work has ${K.many(job, "thing")} waiting. ${job === 1 ? "It" : "They"} can wait here until you open ${job === 1 ? "it" : "them"}.` : "Nothing from work is waiting."}</span><b>Open</b></button></div>`;
   }

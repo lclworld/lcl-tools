@@ -153,6 +153,25 @@
     return from.filter((c) => c.place === from[0].place).slice(0, 2);
   }
 
-  const api = { CHORES, chores, begin, need, pattern, gap, num, total, target, freeEvenings, openType, restful, WORK, planWork, CLOSE, evening, hairDay, careDay, nextYearly, overdue, slept, average, turn, monday };
+  /* What she keeps at home: full, low or finished. Counting tins would be work, so it never asks.
+     Suggestions first; her own changes are kept in the Care tab under the same id. */
+  const SHELF = { Toiletries: "Toothpaste,Toothbrush,Bath soap,Sponge,Lotion,Deodorant,Pads,Tissue,Shampoo", Groceries: "Rice,Oil,Eggs,Milk,Cereal,Bread,Tomatoes,Onions,Spices,Salt,Sugar,Tea", Water: "Drinking water", Cleaning: "Detergent,Dish soap,Bleach,Toilet cleaner,Bin bags" };
+  const STOCK = Object.entries(SHELF).flatMap(([group, l]) => l.split(",").map((name) => ["st_" + name.toLowerCase().replace(/\W/g, ""), name, group]));
+  function stock(saved) {
+    const base = Object.fromEntries(STOCK.map(([id, name, group]) => [id, { name, group }]));
+    const ids = STOCK.map((x) => x[0]).concat(Object.keys(saved).filter((k) => !base[k] && (saved[k].kind === "stock" || (saved[k].kind === "get" && !saved[k].did))));
+    return ids.map((id) => {
+      const s = saved[id] || {}, b = base[id] || {};
+      return { id, gone: s.gone, name: s.name || b.name || "", group: s.group || b.group || "Other", level: s.kind === "get" ? "low" : ["low", "out"].includes(s.level) ? s.level : "full", since: s.since || "", cost: num(s.cost), later: s.later || "", bought: s.bought || "", was: s.was || "" };
+    }).filter((x) => !x.gone && x.name);
+  }
+  // What to buy, finished things first. What she left for another day comes back the next day.
+  function shopping(list, today) {
+    const want = list.filter((x) => x.level !== "full").sort((a, b) => (a.level === "out" ? 0 : 1) - (b.level === "out" ? 0 : 1)), buy = want.filter((x) => x.later !== today), sum = (l) => l.reduce((a, x) => a + x.cost, 0);
+    const got = list.filter((x) => x.level === "full" && x.was && x.bought === today);
+    return { buy, later: want.filter((x) => x.later === today), got, total: sum(buy), spent: sum(got), unpriced: buy.filter((x) => !x.cost).length };
+  }
+
+  const api = { STOCK, stock, shopping, CHORES, chores, begin, need, pattern, gap, num, total, target, freeEvenings, openType, restful, WORK, planWork, CLOSE, evening, hairDay, careDay, nextYearly, overdue, slept, average, turn, monday };
   if (typeof module !== "undefined") module.exports = api; else root.Life = api;
 })(typeof window !== "undefined" ? window : globalThis);

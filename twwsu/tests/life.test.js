@@ -74,3 +74,10 @@ test("her space: days since, what is ready again, and where to begin", () => {
   assert.deepEqual([by(l, "ch_sweep").days, by(l, "ch_sweep").ready, by(l, "ch_basin").ready, by(l, "ch_mop"), by(l, "r1").place, by(l, "h"), by(l, "ch_dust").days], [2, true, false, undefined, "Balcony", undefined, null]);
   assert.deepEqual(q.begin(l).map((c) => c.id), ["ch_toilet"]); assert.deepEqual(q.begin(l.map((c) => Object.assign({}, c, { days: 0, ready: false }))), []); assert.deepEqual(q.begin([]), []);
 });
+
+test("restock: what is low or finished waits, and only comes off when it is bought", () => {
+  const q = L, t = "2027-06-09", all = q.stock({}); assert.equal(new Set(all.map((x) => x.id)).size, q.STOCK.length); assert.ok(all.every((x) => x.level === "full" && /^[\w-]{1,40}$/.test(x.id)));
+  const s = q.stock({ st_toothpaste: { kind: "stock", level: "low", cost: "25" }, st_rice: { kind: "stock", level: "out" }, st_oil: { kind: "stock", level: "out", later: t, cost: "90" }, st_eggs: { kind: "stock", level: "full", was: "low", bought: t, cost: "40" }, st_milk: { gone: "yes" }, r1: { kind: "get", name: "Bulb" }, r2: { kind: "get", name: "Old", did: t }, r3: { kind: "hair", name: "Braids" } });
+  const b = q.shopping(s, t); assert.deepEqual(b.buy.map((x) => x.name), ["Rice", "Toothpaste", "Bulb"]); assert.deepEqual([b.total, b.unpriced, b.spent], [25, 2, 40]); assert.deepEqual(b.later.map((x) => x.name), ["Oil"]); assert.deepEqual(b.got.map((x) => x.name), ["Eggs"]);
+  assert.equal(q.shopping(s, "2027-06-10").buy.length, 4); assert.ok(!s.some((x) => ["Milk", "Old", "Braids"].includes(x.name)));
+});

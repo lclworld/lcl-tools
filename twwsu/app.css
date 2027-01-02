@@ -348,3 +348,6 @@ nav button { border-radius: 18px; color: #DDE2D3; } nav button[aria-current] { b
 
 .chore .bar { display: block; margin-top: 8px; height: 6px; } .chore .bar i { background: #7F8E35; } .chore small strong { color: var(--ask); font-weight: 600; } .tint .chore .bar { background: #fff; } .chore .small { flex: none; }
 .tint .chore small strong { color: var(--ink); }
+
+.shelf .chip { min-height: 46px; } .shelf .chip small { display: inline; margin-left: 7px; font-size: 14px; font-weight: 600; color: inherit; }
+.shelf .lv-low { background: #F2B8C8 !important; border-color: #E99DB3; font-weight: 600; } .shelf .lv-out { background: var(--forest) !important; border-color: var(--forest); color: #fff; font-weight: 600; }
