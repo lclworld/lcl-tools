@@ -2,3 +2,5 @@
 *.pdf
 *Blueprint*
 !manifest.json
+# The King James text is public, so the app carries it.
+!bible/*.json
