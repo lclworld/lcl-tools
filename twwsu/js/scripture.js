@@ -36,12 +36,20 @@
     }
     return pick(books[r.book], r);
   }
+  // The Passion Translation is not free to copy, so the app never carries it. It opens the
+  // official page, and what she pastes stays in her own private Sheet.
+  const CODES = "GEN,EXO,LEV,NUM,DEU,JOS,JDG,RUT,1SA,2SA,1KI,2KI,1CH,2CH,EZR,NEH,EST,JOB,PSA,PRO,ECC,SNG,ISA,JER,LAM,EZK,DAN,HOS,JOL,AMO,OBA,JON,MIC,NAM,HAB,ZEP,HAG,ZEC,MAL,MAT,MRK,LUK,JHN,ACT,ROM,1CO,2CO,GAL,EPH,PHP,COL,1TH,2TH,1TI,2TI,TIT,PHM,HEB,JAS,1PE,2PE,1JN,2JN,3JN,JUD,REV".split(",");
+  const page = (r) => "https://www.bible.com/bible/1849/" + [CODES[r.book - 1], r.chapter].concat(r.from ? r.from + (r.to > r.from ? "-" + r.to : "") : []).join(".") + ".TPT";
+  // Bible apps add the reference and a link when words are copied. Those lines are left out.
+  const tidy = (text) => String(text || "").split(/\r?\n/).map((l) => l.replace(/https?:\/\/\S+/g, "").trim()).filter((l, i, a) => { const r = find(l); return !(r && r.whole) && (l || (i && a[i - 1])); }).join("\n").trim();
+
   // What to show for a prophecy: the words, the scripture under them if it adds something, and the credits.
-  function of(words, verse) {
+  function of(words, verse, passion) {
     const v = find(verse), w = find(words), only = w && w.whole, r = only ? w : v;
+    if (r && passion) return { words: only ? "" : words, verses: [{ n: 0, text: passion }], credit: credit(r, "TPT"), other: "", ref: r, own: true };
     const list = r && (only || !r.version || r.version === "KJV") ? verses(r) : null;
-    return { words: only && list ? "" : words, verses: list, credit: list ? credit(r, "KJV") : only ? "" : v ? credit(v, v.version) : verse || "", other: list && r.version && r.version !== "KJV" ? r.version : "" };
+    return { words: only && list ? "" : words, verses: list, credit: list ? credit(r, "KJV") : only ? "" : v ? credit(v, v.version) : verse || "", other: list && r.version && r.version !== "KJV" ? r.version : "", ref: r && (only || !r.version || r.version === "KJV") ? r : null, own: false };
   }
-  const api = { find, label, credit, pick, verses, of };
+  const api = { page, tidy, find, label, credit, pick, verses, of };
   if (typeof module !== "undefined") module.exports = api; else root.Scripture = api;
 })(typeof window !== "undefined" ? window : globalThis);

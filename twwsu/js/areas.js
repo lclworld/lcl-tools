@@ -32,7 +32,9 @@ window.Areas = (function () {
   // A prophecy can be longer than one box in the Sheet, so it is kept in up to five.
   const PARTS = ["words", "words2", "words3", "words4", "words5"];
   const whole = (r) => PARTS.map((k) => r[k] || "").join("");
-  const scripture = (p) => Scripture.of(whole(p), p.verse);
+  const TPT = ["tpt", "tpt2", "tpt3", "tpt4", "tpt5"], passion = (p) => TPT.map((k) => p[k] || "").join("");
+  const scripture = (p) => Scripture.of(whole(p), p.verse, passion(p));
+  const wording = (p, s) => s.ref ? act("edit", s.own ? "Change this wording" : "Show it in The Passion Translation", { k: "passion", id: p.id }, "link") : "";
   const said = (s) => s.words || s.verses.map((v) => v.text).join(" ");
   const numbered = (s) => s.verses.map((v) => (s.verses.length > 1 ? `<sup>${v.n}</sup>` : "") + esc(v.text)).join(" ");
   const verseText = (s, cls) => s.verses ? `<p class="${cls}">${numbered(s)}</p>` : "";
@@ -47,6 +49,7 @@ window.Areas = (function () {
   const same = (l) => l.map((x) => [x, x]);
   const FORM = {
     prophecy: ["Prophecies", "A prophecy", [["words", "The words", "long"], ["by", "Who spoke it"], ["date", "When", "date"], ["verse", "Scripture"], ["area", "What it speaks to", AREAS]], "words"],
+    passion: ["Prophecies", "The Passion Translation", [["tpt", "Paste the words here", "long"]]],
     seen: ["Prophecies", "I see it happening", [["note", "What are you seeing?", "area"], ["date", "When", "date"]], "note"],
     confession: ["Confessions", "A confession", [["words", "The words", "area"], ["area", "What it speaks to", AREAS]], "words"],
     moment: ["Moments", "Something happened", [["situation", "What kind of moment?", "text", () => same([...new Set(rows("Moments", "moment").map((m) => m.situation).filter(Boolean))].slice(0, 8))], ["happened", "What happened", "area"], ["reacted", "How I reacted", "area"], ["next", "Next time I will", "area"], ["date", "When", "date"]], "situation"],
@@ -88,6 +91,7 @@ window.Areas = (function () {
   function openForm(kind, id, v) {
     const [t, , fields] = FORM[kind], old = t === "Settings" ? Object.fromEntries(fields.map(([k]) => [k, set(k)])) : id ? Object.assign({}, Store.t[t][id]) : {};
     if (old.words2) old.words = whole(old);
+    if (kind === "passion") old.tpt = passion(old);
     form = { kind, id, v: Object.assign(!id && WHEN[kind] ? { date: today() } : {}, old, v), need: "" };
     week = false; at = SET_AREA[kind] || TABLE_AREA[t]; undo = null; app.go("life");
   }
@@ -101,17 +105,20 @@ window.Areas = (function () {
         : `<input id="f_${k}" class="text" ${type === "date" ? 'type="date"' : type === "num" ? 'inputmode="decimal" maxlength="14"' : 'maxlength="200"'} autocomplete="off" value="${esc(val)}">`;
       return `<div class="field"><label for="f_${k}">${label}</label>${box}${chips(more)}</div>`;
     };
+    const ref = form.kind === "passion" && (Scripture.of(whole(v), v.verse, "x").ref || null);
+    const steps = ref ? `<p>${esc(Scripture.label(ref))}</p><a class="btn soft" href="${Scripture.page(ref)}" target="_blank" rel="noopener noreferrer">Open it in The Passion Translation</a><p>Copy the verses there, come back and paste them below. You do this once for each scripture, and only you can see it. If there is no page for it, the King James words stay.</p>` : "";
     const before = form.kind === "moment" && !form.id && v.situation ? nextTimes().find((m) => m.situation.toLowerCase() === v.situation.trim().toLowerCase()) : null;
     const private_ = t === "Medicine" ? "<p>Never write anything here that could point to a patient.</p>" : "";
-    return `<section class="card form"><h2>${title}</h2>${private_}${before ? `<p class="say">Last time you decided: ${esc(before.next)}</p>` : ""}${fields.map(field).join("")}
+    return `<section class="card form"><h2>${title}</h2>${steps}${private_}${before ? `<p class="say">Last time you decided: ${esc(before.next)}</p>` : ""}${fields.map(field).join("")}
       <p class="need" role="status">${form.need}</p><button class="btn" data-l="save">Save</button>
-      <div class="two"><button class="btn soft" data-l="cancel">Cancel</button>${form.id && t !== "Settings" && t !== "Body" ? '<button class="btn soft" data-l="remove">Remove</button>' : ""}</div></section>`;
+      <div class="two"><button class="btn soft" data-l="cancel">Cancel</button>${form.id && t !== "Settings" && t !== "Body" && form.kind !== "passion" ? '<button class="btn soft" data-l="remove">Remove</button>' : ""}</div></section>`;
   }
   function save() {
     const [t, , fields, need] = FORM[form.kind], v = {};
     fields.forEach(([k, , type]) => { const x = String(form.v[k] || "").trim(); v[k] = type === "num" && x ? String(L.num(x)) : x; });
     if (need && (!v[need] || (need === "amount" && L.num(v.amount) <= 0))) { form.need = "Please fill in: " + fields.find(([k]) => k === need)[1].toLowerCase() + "."; return; }
     if (t === "Settings") { Store.put("Settings", Object.fromEntries(Object.keys(v).map((k) => [k, { value: v[k] }]))); form = null; return; }
+    if (form.kind === "passion") { const w = Scripture.tidy(v.tpt); put(t, form.id, Object.fromEntries(TPT.map((k, i) => [k, w.slice(i * 2000, i * 2000 + 2000)]))); form = null; return; }
     if (form.kind === "prophecy") { const w = v.words; PARTS.forEach((k, i) => { v[k] = w.slice(i * 2000, i * 2000 + 2000); }); }
     ["way", "stage", "type", "what"].forEach((k) => { const f = fields.find((x) => x[0] === k); if (f && !v[k] && typeof f[2] !== "string" && f[2]) v[k] = (typeof f[2] === "function" ? f[2]() : f[2])[0][0]; });
     if (form.v.of) v.of = form.v.of;
@@ -216,7 +223,7 @@ window.Areas = (function () {
   function spirit() {
     const p = todaysProphecy(), c = todaysConfession(); if (!p && !c) return "";
     const s = p && scripture(p), w = p ? said(s) : "", cut = p && tooLong(s, p.id);
-    return (p ? card("A word over you", `<p class="read">${cut ? esc(w.slice(0, 700).replace(/\W+\w*$/, "") + "…") : s.words ? esc(w) : numbered(s)}</p>${s.words && s.verses && !cut ? verseText(s, "scripture") : ""}<p>${esc([p.by, s.credit].filter(Boolean).join(". "))}</p>${cut ? act("full", "Read it all", { id: p.id }, "link") : act("go", "Open prophecies", { a: "words" }, "link")}`, hue("words") + " tint") : "")
+    return (p ? card("A word over you", `<p class="read">${cut ? esc(w.slice(0, 700).replace(/\W+\w*$/, "") + "…") : s.words ? esc(w) : numbered(s)}</p>${s.words && s.verses && !cut ? verseText(s, "scripture") : ""}<p>${esc([p.by, s.credit].filter(Boolean).join(". "))}</p>${cut ? act("full", "Read it all", { id: p.id }, "link") : wording(p, s) + act("go", "Open prophecies", { a: "words" }, "link")}`, hue("words") + " tint") : "")
       + (c ? card("Say it aloud", `<p class="read">${esc(c.words)}</p>${c.last === today() ? "<p>Spoken today.</p>" : act("spoken", "I said it", { id: c.id }, "btn")}`, hue("confess") + " tint") : "");
   }
   const TABLES = Object.fromEntries(Object.entries(TABLE_AREA).map(([t, a]) => [a, t]));
@@ -282,7 +289,7 @@ window.Areas = (function () {
     words() {
       const all = rows("Prophecies", "prophecy").sort(byDate("date", true)), seen = rows("Prophecies", "seen").sort(byDate("date", true));
       return add("prophecy", "Add a prophecy") + (all.length ? "" : card("Write them down, hold on to them", "<p>Who said it, when, and what it speaks to. One comes back to you each day, and you keep a record of what you see happening.</p>")) +
-        all.map((p) => { const s = scripture(p); return card("", `${s.words ? `<p class="read">${esc(s.words)}</p>` : ""}${verseText(s, s.words ? "scripture" : "read")}${s.credit ? `<p class="credit">${esc(s.credit)}</p>` : ""}${s.other ? `<p>You wrote ${s.other}. To keep that wording, tap Change and paste it in.</p>` : ""}<p>${esc([p.by, short(p.date) + (p.date ? " " + p.date.slice(0, 4) : ""), p.area && AREA[p.area] && AREA[p.area][0]].filter((x) => x && x.trim()).join(". "))}</p>${list(seen.filter((s) => s.of === p.id).map((s) => line(s, s.note, short(s.date))))}<div class="two">${add("seen", "I see it happening", { of: p.id })}${act("edit", "Change", { k: "prophecy", id: p.id }, "btn soft")}</div>`, "tint"); }).join("");
+        all.map((p) => { const s = scripture(p); return card("", `${s.words ? `<p class="read">${esc(s.words)}</p>` : ""}${verseText(s, s.words ? "scripture" : "read")}${s.credit ? `<p class="credit">${esc(s.credit)}</p>` : ""}${wording(p, s)}<p>${esc([p.by, short(p.date) + (p.date ? " " + p.date.slice(0, 4) : ""), p.area && AREA[p.area] && AREA[p.area][0]].filter((x) => x && x.trim()).join(". "))}</p>${list(seen.filter((s) => s.of === p.id).map((s) => line(s, s.note, short(s.date))))}<div class="two">${add("seen", "I see it happening", { of: p.id })}${act("edit", "Change", { k: "prophecy", id: p.id }, "btn soft")}</div>`, "tint"); }).join("");
     },
     confess() {
       const all = rows("Confessions", "confession"), t = todaysConfession();
@@ -441,7 +448,7 @@ window.Areas = (function () {
 
   return {
     AREA, hue, on, spirit, evening, life, menu,
-    kit: { act, card, rows, body, set, esc, many, asks, askRow, moodCard, MOODS, moodOf, ticks, sleepOf, nextTimes, tonight, whole, scripture, said, numbered, tooLong, todaysProphecy, todaysConfession, WORK, heavy: isHeavy, name: nameOf, all: () => allDay, app: () => app, long: (d) => app.long(d) },
+    kit: { act, card, rows, body, set, esc, many, asks, askRow, moodCard, MOODS, moodOf, ticks, sleepOf, nextTimes, tonight, whole, scripture, wording, said, numbered, tooLong, todaysProphecy, todaysConfession, WORK, heavy: isHeavy, name: nameOf, all: () => allDay, app: () => app, long: (d) => app.long(d) },
     start(a) { app = a; },
     inside: () => !!at && !week,
     view: () => at + (form ? "form" + form.kind : "") + week,

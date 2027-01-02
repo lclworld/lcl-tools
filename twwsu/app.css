@@ -316,6 +316,7 @@ header[class*="h-"] { align-items: center; }
 
 .tint p, .tint small, .card.tint p, .card.tint small, .tint .row small { color: #454B40; }
 
+a.btn { text-decoration: none; } .word-over blockquote, .scripture { white-space: pre-line; overflow-wrap: anywhere; }
 .scripture { font-style: italic; font-size: 17px; } .tint .scripture { color: var(--ink); } .word-over .scripture { color: #fff; font-size: 17px; margin-bottom: 6px; } .word-over blockquote.most-long { font-size: 19px; line-height: 1.42; } .word-over sup { color: #CBD3BE; font-style: normal; } .credit { font-weight: 600; } sup { font: 600 11px Figtree, sans-serif; margin-right: 3px; line-height: 0; }
 
 #mx { gap: 10px; } #mx label, .ask-line { font-weight: 600; color: var(--ink); } #mx_min { max-width: 130px; }

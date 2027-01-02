@@ -12,3 +12,11 @@ test("the words are the King James words, and the version is named", () => {
   assert.match(S.pick(book(43), S.find("John 3:16"))[0].text, /^For God so loved the world/);
 });
 test("every book is there and every verse has words", () => { let n = 0; for (let i = 1; i <= 66; i++) for (const c of book(i)) for (const v of c) { assert.ok(v.length > 5); n++; } assert.equal(n, 31102); });
+
+test("The Passion Translation: the official page, and her pasted words come first", () => {
+  assert.equal(S.page(S.find("Psalms 23:1-6 TPT")), "https://www.bible.com/bible/1849/PSA.23.1-6.TPT");
+  assert.equal(S.page(S.find("Psalm 24")), "https://www.bible.com/bible/1849/PSA.24.TPT"); assert.equal(S.page(S.find("1 John 1:9")), "https://www.bible.com/bible/1849/1JN.1.9.TPT");
+  assert.equal(S.tidy("Line one\nLine two 7\n\nPsalms 23:1-6 TPT\nhttps://bible.com/bible/1849/psa.23.1-6.TPT"), "Line one\nLine two 7");
+  const o = S.of("Psalms 23:1-6 TPT", "Psalms 23:1-6 TPT", "My pasted words"); assert.deepEqual([o.words, o.verses[0].text, o.credit, o.own], ["", "My pasted words", "Psalm 23:1 to 6, The Passion Translation", true]);
+  assert.equal(S.of("A word", "", "stray").verses, null); assert.equal(S.of("A word", "Psalms 16:6 NIV", "").ref, null);
+});

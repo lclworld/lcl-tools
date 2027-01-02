@@ -27,7 +27,7 @@ window.Home = (function () {
     const s = p && K.scripture(p), w = p ? K.said(s) : c.words, cut = p && K.tooLong(s, p.id);
     const text = cut ? esc(w.slice(0, 700).replace(/\W+\w*$/, "") + "…") : p && !s.words ? K.numbered(s) : esc(w);
     return `<section class="word-over">${shape("sprig")}<div><small>${p ? "A word over you" : "Say it aloud"}</small><blockquote class="${w.length > 300 ? "longer most-long" : w.length > 90 ? "longer" : ""}">${text}</blockquote>${s && s.words && s.verses && !cut ? `<p class="scripture">${K.numbered(s)}</p>` : ""}
-      <p>${p ? esc([p.by, s.credit].filter(Boolean).join(". ")) + " " + (cut ? act("full", "Read it all", { id: p.id }, "link") : "") : ""}</p>${say}</div></section>`;
+      <p>${p ? esc([p.by, s.credit].filter(Boolean).join(". ")) + " " + (cut ? act("full", "Read it all", { id: p.id }, "link") : K.wording(p, s)) : ""}</p>${say}</div></section>`;
   }
 
   // ------------------------------------------------------------ four numbers
