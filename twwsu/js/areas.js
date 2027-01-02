@@ -6,12 +6,12 @@ window.Areas = (function () {
   let app, at = "", form = null, undo = null, week = false, allDay = false;
   const AREA = {
     words: ["Prophecies", "gold"], confess: ["Confessions", "violet"], mind: ["Mind", "berry"], body: ["Body", "green"],
-    home: ["Home and self care", "olive"], people: ["People", "rose"], gifts: ["Gifting", "plum"], money: ["Money", "orange"],
+    home: ["Home and self care", "olive"], house: ["My space", "green"], people: ["People", "rose"], gifts: ["Gifting", "plum"], money: ["Money", "orange"],
     medicine: ["Medicine", "teal"], lcl: ["LCL", "teal"], asera: ["Asēra", "teal"]
   };
   // She comes first. Work is last, and stays behind one door.
   const WORK = ["medicine", "lcl", "asera"];
-  const FAMILY = [["Soul", ["words", "confess"]], ["Mind and body", ["mind", "body"]], ["Life", ["home", "people", "gifts", "money"]], ["Work", WORK]];
+  const FAMILY = [["Soul", ["words", "confess"]], ["Mind and body", ["mind", "body"]], ["Life", ["home", "house", "people", "gifts", "money"]], ["Work", WORK]];
   const KEYS = Object.keys(AREA), hue = (a) => "h-" + (AREA[a] || ["", "teal"])[1];
 
   // ---------------------------------------------------------------- records
@@ -81,11 +81,11 @@ window.Areas = (function () {
     goalsAsera: ["Settings", "Asēra target", [["goal_asera", "Sales this year, GHS", "num"]]],
     goalsMoney: ["Settings", "Money targets", [["goal_save", "Savings and investment this year, GHS", "num"], ["goal_give", "Church giving this year, USD", "num"], ["salary_day", "Day of the month salary lands", "num"], ["budget_month", "What I want to spend in a month, GHS", "num"]]],
     vitamins: ["Settings", "My vitamins", [["vitamins", "Names, with commas", "text"]]],
-    corners: ["Settings", "Corners of the house", [["corners", "Names, with commas", "text"]]],
+    chore: ["Care", "Something to keep clean", [["name", "What"], ["place", "Which part", "text", () => same([...new Set(chores().map((c) => c.place))])], ["every", "About how often", [["1", "Every day"], ["2", "Every 2 days"], ["3", "Every 3 days"], ["7", "Every week"], ["14", "Every 2 weeks"], ["30", "Every month"]]], ["date", "Last done", "date"]], "name"],
     nextstep: ["Settings", "After house job", [["med_next", "What I want next, and what it needs", "area"]]]
   };
   const TABLE_AREA = { Prophecies: "words", Confessions: "confess", Moments: "mind", Body: "body", Medicine: "medicine", Lcl: "lcl", Asera: "asera", Money: "money", People: "people", Gifts: "gifts", Care: "home" };
-  const SET_AREA = { goalsLcl: "lcl", goalsAsera: "asera", goalsMoney: "money", vitamins: "body", corners: "home", nextstep: "medicine" };
+  const SET_AREA = { goalsLcl: "lcl", goalsAsera: "asera", goalsMoney: "money", vitamins: "body", chore: "house", nextstep: "medicine" };
   const WHEN = { take: 1, sale: 1, salary: 1, save: 1, spend: 1, give: 1, seen: 1, moment: 1, room: 1, ask: 1, hair: 1, prophecy: 0 };
 
   function openForm(kind, id, v) {
@@ -227,11 +227,15 @@ window.Areas = (function () {
       + (c ? card("Say it aloud", `<p class="read">${esc(c.words)}</p>${c.last === today() ? "<p>Spoken today.</p>" : act("spoken", "I said it", { id: c.id }, "btn")}`, hue("confess") + " tint") : "");
   }
   const TABLES = Object.fromEntries(Object.entries(TABLE_AREA).map(([t, a]) => [a, t]));
-  const count = (a) => rows(TABLES[a]).length;
+  const count = (a) => TABLES[a] ? rows(TABLES[a]).length : 0;
 
   // ---------------------------------------------------------------- Evening
   const aseraAsk = () => !rows("Asera", "ask").some((x) => x.date >= L.monday(today()));
-  const cornersOf = () => (set("corners") || "Kitchen, Bathroom, Wardrobe, Bedroom").split(",").map((x) => x.trim()).filter(Boolean);
+  const chores = () => L.chores(Store.t.Care, today());
+  const choreNames = (l) => l[0].place + ": " + l.map((c) => c.name[0].toLowerCase() + c.name.slice(1)).join(", ");
+  const since = (c) => c.days === null ? "Not tapped yet" : c.days === 0 ? "Done today" : c.days === 1 ? "Done yesterday" : "It has been " + c.days + " days";
+  const often = (n) => n === 1 ? "Every day" : n === 7 ? "Every week" : n === 14 ? "Every 2 weeks" : n === 30 ? "Every month" : "Every " + n + " days";
+  const clean = (id) => { const c = chores().find((x) => x.id === id); if (c && c.date !== today()) put("Care", id, { kind: "chore", date: today(), before: c.date }); };
   function plan() {
     const r = day(), e = Store.t.Evenings[today()] || {}, taps = Store.t.Taps[today()] || {}, weekend = [0, 6].includes(Days.weekday(today())), closed = Plan.min(taps.closed);
     const start = Plan.min(e.from) !== null ? Plan.min(e.from) : closed !== null && !weekend ? closed : 1020, later = Plan.min(e.from) !== null, done = (k) => !!e[k];
@@ -245,7 +249,8 @@ window.Areas = (function () {
     // A kept night has no work in it.
     if (e.keep !== "yes") {
       work().filter((w) => w.date === today() && !w.breaks).forEach((w) => put_("lcl", w.part + ": " + w.title, w.min, "teal", { id: w.id }));
-      put_("corner", "One corner: " + L.turn(cornersOf(), today()), 20, "green");
+      const c = L.begin(chores());
+      if (done("corner") || c.length) put_("corner", done("corner") ? e.cleaned || "One corner" : choreNames(c), 20, "green", { id: done("corner") ? "" : c.map((x) => x.id).join(" ") });
     }
     return Object.assign(L.evening(start, items.filter((i) => !(later && done(i.key)))), { start, e, r });
   }
@@ -361,8 +366,15 @@ window.Areas = (function () {
       const simple = (k, c, text, extra) => `<li class="row"><span><b>${CARE[k]}</b><small>${[plan_(c), text].filter(Boolean).join(". ")}</small></span>${extra}</li>`;
       return card(hr ? esc(hr.name) : "Hair", hr ? `${h ? (() => { const n = L.gap(t, h.end); return Daily.ring("berry", n < 0 ? "Time to take it down" : "Days left", String(Math.max(0, n)), "ends " + short(h.end)) + (plan_(hr) ? `<p class="say">${plan_(hr)}. Brows at the same visit.</p>` : h.date ? `<p class="say">Best day: ${app.full(h.date)}${h.early ? ". It is earlier than planned because nothing later fits" : ""}</p>${act("book", "Book " + short(h.date), { k: "hair", d: h.date }, "btn")}` : "<p>No free day fits yet.</p>"); })() : ""}<p>Another day</p><div class="chips tight">${days7.slice(0, 6).map((d) => act("book", short(d), { k: "hair", d }, "chip pick" + (hr.planned === d ? " on" : ""))).join("")}</div>${hr.note ? `<p class="read">${esc(hr.note)}</p>` : ""}<div class="two">${add("hair", "New style done")}${act("edit", "Change", { k: "hair", id: hr.id }, "btn soft")}</div>` : `<p>The style, the day it was done and how long you will keep it. Your best day for the next one works itself out.</p>${add("hair", "Add my hair")}`) +
         card("Lashes, nails and feet", `<ul class="rows">${simple("lashes", la, la ? la.off ? "Off since " + short(la.off) : "Done " + inDays(la.date) : "", la && !la.off ? act("off", "They're off", {}) : act("caredone", "Done today", { k: "lashes" }))}${simple("nails", na, na && na.date ? "Trimmed " + inDays(na.date) : "", act("caredone", "Done today", { k: "nails" }))}${simple("pedicure", pe, pe && pe.date ? "Done " + inDays(pe.date) : "", pe && pe.planned >= t ? act("caredone", "Done today", { k: "pedicure" }) : act("find", "Find a day", { k: "pedicure" }))}</ul>`) +
-        card("The house", `<p>Tonight's corner: ${esc(L.turn(cornersOf(), t))}</p>${add("corners", "Change the corners")}`) +
         card("Needed at home", list(get.map((g) => line(g, g.name, "", act("got", "Got it", { id: g.id }))), "Food, soap, anything running low.") + add("get", "Add something"));
+    },
+    house() {
+      const all = chores(), first = L.begin(all), places = [...new Set(all.map((c) => c.place))];
+      const btn = (c) => c.days === 0 ? act("unclean", "Undo", { id: c.id }, "small quiet") : act("clean", "Done", { id: c.id });
+      const row = (c, where) => `<li class="row chore"><button class="open" data-l="edit" data-k="chore" data-id="${c.id}"><b>${esc(c.name)}</b><small>${where ? esc(c.place) + ". " : ""}${since(c)}. ${c.ready ? "<strong>Ready again</strong>" : often(c.every)}</small><span class="bar"><i style="width:${Math.round(c.fresh * 100)}%"></i></span></button>${btn(c)}</li>`;
+      return card(first.length ? "Start here" : "Everything is fresh", first.length ? `<ul class="rows">${first.map((c) => row(c, true)).join("")}</ul>` : "<p>Nothing needs you. Enjoy your space.</p>", "tint") +
+        places.map((p) => { const l = all.filter((c) => c.place === p), d = l.map((c) => c.date).sort().pop(); return card(esc(p), `<p>${d ? "Last looked after " + inDays(d) : "Tap each one when you do it"}</p><ul class="rows">${l.map((c) => row(c)).join("")}</ul>`); }).join("") +
+        add("chore", "Add something to clean") + "<p>The bar is full when it is fresh and runs down as the days pass. Tap a name to change it, move it or take it off.</p>";
     }
   };
 
@@ -384,7 +396,8 @@ window.Areas = (function () {
       case "money": { const g = L.num(set("goal_save")); return g ? Math.round(L.total(year(rows("Money", "save"))) / g * 100) + "% of savings target" : "Set your targets"; }
       case "people": { const l = rows("People", "person").filter((p) => L.overdue(p, t) >= 0); return l.length ? "Time to speak to " + l.slice(0, 2).map((p) => p.name).join(" and ") : n ? "Everyone has heard from you" : "Add the people you love"; }
       case "gifts": { const o = occasions()[0]; return o ? o.name + ", " + inDays(o.date) : n ? many(n, "idea") + " kept" : "Catch a gift idea"; }
-      case "home": { const h = hairNow(); return h ? "Hair: " + (L.gap(t, h.end) < 0 ? "time to take it down" : many(L.gap(t, h.end), "day") + " left") : "Hair, nails, lashes, the house"; }
+      case "home": { const h = hairNow(); return h ? "Hair: " + (L.gap(t, h.end) < 0 ? "time to take it down" : many(L.gap(t, h.end), "day") + " left") : "Hair, nails, lashes, feet"; }
+      case "house": { const l = chores(), r = l.filter((c) => c.ready).length; return r ? many(r, "thing") + " ready again" : l.some((c) => c.date) ? "Fresh so far" : "Sweeping, trash, toilet, fridge"; }
     }
   }
   function life() {
@@ -417,7 +430,7 @@ window.Areas = (function () {
   // ------------------------------------------------------------------- taps
   const evening_ = (v) => put("Evenings", today(), v), bedDay = () => now() < 720 ? Days.add(today(), -1) : today();
   const DO = {
-    add(d) { openForm(d.k, "", d.v ? JSON.parse(d.v) : {}); }, edit(d) { openForm(d.k, d.id); }, cancel() { form = null; },
+    add(d) { openForm(d.k, "", d.v ? JSON.parse(d.v) : {}); }, edit(d) { const c = d.k === "chore" && chores().find((x) => x.id === d.id); openForm(d.k, d.id, c ? { name: c.name, place: c.place, every: String(c.every), date: c.date } : undefined); }, cancel() { form = null; },
     pick(d) { form.v[d.f] = form.v[d.f] === d.v ? "" : d.v; }, save, sleepform() { openForm("sleep", today(), { hours: body().hours || "" }); },
     remove() { const t = FORM[form.kind][0], id = form.id; undo = [t, Store.put(t, { [id]: { gone: "yes" } }), id]; if (t === "Gifts") countGift(id); form = null; },
     undo() { Store.put(undo[0], undo[1]); if (undo[0] === "Gifts") countGift(undo[2]); undo = null; },
@@ -432,7 +445,9 @@ window.Areas = (function () {
     clientdone(d) { openForm("client", d.id, { next: "", date: "" }); },
     workdone(d) { const w = Store.t.Lcl[d.id], k = L.WORK[w.type] || L.WORK.other, n = L.num(w.part) + 1; put("Lcl", d.id, n >= k.parts.length ? { part: String(n), did: today() } : { part: String(n), after: Days.add(today(), 1) }); },
     step(d) { const l = Store.t.Asera[d.id], s = steps(l); s[+d.i].done = !s[+d.i].done; put("Asera", d.id, { steps: s.map((x) => (x.done ? "✓ " : "") + x.text).join("\n") }); },
-    evdone(d) { evening_({ [d.k]: "done" });
+    evdone(d) {
+      if (d.k === "corner" && d.id) { const ids = d.id.split(" "); evening_({ cleaned: choreNames(chores().filter((c) => ids.includes(c.id))) }); ids.forEach(clean); }
+      evening_({ [d.k]: "done" });
       if (d.k === "walk") put("Body", today(), { moved: "yes" });
       if (d.k === "call" && d.id) { evening_({ called: Store.t.People[d.id].name }); put("People", d.id, { last: today() }); }
       if (d.k === "care") cares().filter((c) => c.planned === today() && c.kind !== "hair").forEach((c) => put("Care", c.id, { date: today(), planned: "", off: "" })); },
@@ -443,6 +458,7 @@ window.Areas = (function () {
     find(d) { const x = L.careDay(Store.days, Days.add(today(), 1), booked(d.k)); if (x) DO.book({ k: d.k, d: x }); },
     caredone(d) { const c = care(d.k); put("Care", c ? c.id : d.k, { kind: d.k, date: today(), planned: "", off: "" }); },
     off() { const c = care("lashes"); put("Care", c.id, { off: today(), planned: L.careDay(Store.days, Days.add(today(), 1), booked("lashes")) }); },
+    clean(d) { clean(d.id); }, unclean(d) { put("Care", d.id, { date: (Store.t.Care[d.id] || {}).before || "" }); },
     got(d) { put("Care", d.id, { did: today() }); }
   };
 

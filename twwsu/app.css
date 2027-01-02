@@ -345,3 +345,6 @@ nav button { border-radius: 18px; color: #DDE2D3; } nav button[aria-current] { b
   .taps button, .mine .taps button { min-height: 46px; font-size: 15px; }
   .families { grid-template-columns: 1fr 1fr; } .feel .moods .chip { font-size: 14px; }
 }
+
+.chore .bar { display: block; margin-top: 8px; height: 6px; } .chore .bar i { background: #7F8E35; } .chore small strong { color: var(--ask); font-weight: 600; } .tint .chore .bar { background: #fff; } .chore .small { flex: none; }
+.tint .chore small strong { color: var(--ink); }

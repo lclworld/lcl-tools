@@ -66,3 +66,11 @@ test("a pattern is only said when her days truly show it", () => {
   assert.equal(L.pattern([...four(d(4, true)), ...four(d(4, false))]), "");
   assert.match(L.pattern([...four(d(4, false, 8)), ...four(d(2, false, 5))]), /seven hours/);
 });
+
+test("her space: days since, what is ready again, and where to begin", () => {
+  const q = L, t = "2027-06-09", by = (l, id) => l.find((c) => c.id === id), all = q.chores({}, t);
+  assert.equal(all.length, q.CHORES.length); assert.ok(all.every((c) => c.days === null && !c.ready)); assert.deepEqual(q.begin(all).map((c) => c.id), ["ch_sweep", "ch_trash"]);
+  const s = { ch_sweep: { kind: "chore", date: "2027-06-07" }, ch_toilet: { kind: "chore", date: "2027-06-03" }, ch_basin: { kind: "chore", date: "2027-06-08" }, ch_mop: { gone: "yes" }, r1: { kind: "chore", name: "Water the plants", place: "Balcony", every: "3", date: "2027-06-08" }, h: { kind: "hair", date: t }, ch_dust: { kind: "chore", date: "2028-01-01" } }, l = q.chores(s, t);
+  assert.deepEqual([by(l, "ch_sweep").days, by(l, "ch_sweep").ready, by(l, "ch_basin").ready, by(l, "ch_mop"), by(l, "r1").place, by(l, "h"), by(l, "ch_dust").days], [2, true, false, undefined, "Balcony", undefined, null]);
+  assert.deepEqual(q.begin(l).map((c) => c.id), ["ch_toilet"]); assert.deepEqual(q.begin(l.map((c) => Object.assign({}, c, { days: 0, ready: false }))), []); assert.deepEqual(q.begin([]), []);
+});

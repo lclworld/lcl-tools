@@ -134,6 +134,25 @@
     return "";
   }
 
-  const api = { need, pattern, gap, num, total, target, freeEvenings, openType, restful, WORK, planWork, CLOSE, evening, hairDay, careDay, nextYearly, overdue, slept, average, turn, monday };
+  /* Looking after her space. These are suggestions: name, where, and about how often in days.
+     Her own changes are kept in the Care tab under the same id. */
+  const CHORES = [["ch_sweep", "Sweep", "Room", 2], ["ch_trash", "Take out the trash", "Room", 2], ["ch_mop", "Mop", "Room", 7], ["ch_dust", "Wipe the surfaces", "Room", 7], ["ch_sheets", "Change the bedsheets", "Room", 14],
+    ["ch_toilet", "Clean the toilet", "Bathroom", 3], ["ch_basin", "Clean the sink", "Bathroom", 3], ["ch_scrub", "Scrub the floor and shower", "Bathroom", 7], ["ch_mirror", "Clean the mirror", "Bathroom", 7], ["ch_towels", "Change the towels", "Bathroom", 7],
+    ["ch_ksink", "Clean the sink", "Kitchen", 2], ["ch_stove", "Wipe the counter and stove", "Kitchen", 2], ["ch_ksweep", "Sweep", "Kitchen", 2], ["ch_ktrash", "Take out the trash", "Kitchen", 2], ["ch_fridge", "Empty the fridge", "Kitchen", 7], ["ch_wipe", "Wipe inside the fridge", "Kitchen", 30],
+    ["ch_laundry", "Do the laundry", "Clothes", 7], ["ch_wardrobe", "Arrange the wardrobe", "Clothes", 14]];
+  function chores(saved, today) {
+    const base = Object.fromEntries(CHORES.map(([id, name, place, every]) => [id, { name, place, every, date: "" }])), ids = CHORES.map((c) => c[0]).concat(Object.keys(saved).filter((k) => saved[k].kind === "chore" && !base[k]));
+    return ids.map((id) => {
+      const s = saved[id] || {}, b = base[id] || {}, date = s.date && s.date <= today ? s.date : "", every = num(s.every) || b.every || 7, days = date ? gap(date, today) : null;
+      return { id, kind: "chore", gone: s.gone, name: s.name || b.name || "", place: s.place || b.place || "Other", every, date, days, ready: days !== null && days >= every, fresh: days === null ? 0 : Math.max(0, 1 - days / every) };
+    }).filter((c) => !c.gone && c.name);
+  }
+  // Where to begin: the part that has waited longest for its turn, and no more than two things in it.
+  function begin(list) {
+    const w = (c) => c.days / c.every, l = list.filter((c) => c.ready).sort((a, b) => w(b) - w(a)), from = l.length ? l : list.filter((c) => c.days === null);
+    return from.filter((c) => c.place === from[0].place).slice(0, 2);
+  }
+
+  const api = { CHORES, chores, begin, need, pattern, gap, num, total, target, freeEvenings, openType, restful, WORK, planWork, CLOSE, evening, hairDay, careDay, nextYearly, overdue, slept, average, turn, monday };
   if (typeof module !== "undefined") module.exports = api; else root.Life = api;
 })(typeof window !== "undefined" ? window : globalThis);
